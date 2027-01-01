@@ -20,11 +20,16 @@ Executed locally on Python 3.12.16/Linux:
 - Negative quantities could be read as positive; reject explicit negatives.
 - Generic current label could override a more specific TIG DC label; prefer longer aliases ending at the same position.
 
-## Not completed / blocked
+## GitHub Actions verification
 
-- Desktop/mobile browser smoke script exists at examples/check_ui.py. Execution failed: Playwright browser absent; system Chromium wrapper points to a missing executable; browser installation download failed. **No visual or browser pass claimed.** Static responsive CSS and REST responses are not substitutes for this check.
-- Docker binary unavailable locally; image build is delegated to the configured CI job and is not yet a recorded pass.
-- Python 3.11/3.13 tests require CI. CI results must be inspected after PR creation.
-- No production load, external relevance evaluation, accessibility audit, security audit or real-user trial performed.
+[CI run 53143264587](https://github.com/sultan741/smartcatalog-search/actions/runs/53143264587) on code commit `f0b001e90eaac5b791935bfb7cae547d36623919`: all five jobs succeeded (Python 3.11/3.12/3.13 tests, Docker image build, Chromium browser smoke).
 
-Release status: reviewable alpha, not yet approved v0.1.0. Maintainer approval, green CI, real browser checks and broader language regression cases are required before release.
+Browser checks at 1440×900 and 390×844: submit generator query, verify one result; submit stabilizer query, verify two results; no JavaScript page errors and no horizontal document overflow. This is an automated smoke check, not a visual design or accessibility audit. See examples/check_ui.py and CI logs.
+
+Local Chromium execution was blocked by an absent executable and failed download. The checks were completed on GitHub Actions instead. Docker was also unavailable locally and built successfully in CI.
+
+## Remaining limits
+
+No production concurrent load, external relevance evaluation, accessibility audit, security audit or real-user trial performed. Alpha coverage is finite and domain extensions need independent fixtures.
+
+Release status: tested, reviewable alpha. Maintainer approval, broader language regression cases and independent integrations remain before v0.1.0 release. Main has not been merged and no application or package release was submitted.
