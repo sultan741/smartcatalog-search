@@ -1,4 +1,5 @@
 """Inspect a bounded RU/EN query as a disjunction of strict clauses."""
+from decimal import Decimal
 from dataclasses import dataclass, field, replace
 from functools import lru_cache
 import math
@@ -9,11 +10,15 @@ from .config import DEFAULT_CONFIG, SearchConfig, normalize
 WORD = re.compile(r'[^\W_]+(?:[-_][^\W_]+)*', re.UNICODE)
 STOP = set('для дома на с и в the for home on with and a аппарат'.split())
 NUMBER = r'\d+(?:[.,]\d+)?'
-LOW = r'\b(?:низк\w*\s+напряж\w*|low voltage)\b'
+LOW = r'\b(?:(?:от\s+)?низк\w*\s+напряж\w*|low voltage|при (?:сильных )?просадках(?: сети)?|при слабой сети)\b'
 NEGATION = r'\b(?:без|without|excluding|not|не)\s+'
 MINIMUM = r'от|from|over|at least|не менее|>=|≥'
 MAXIMUM = r'до|under|up to|at most|не более|<=|≤'
-STRICT = {'>': 'gt', '<': 'lt', 'over': 'gt', 'under': 'lt'}
+STRICT = {'>': 'gt', '<': 'lt', 'over': 'gt', 'under': 'lt', 'выше': 'gt', 'ниже': 'lt',
+          'более': 'gt', 'меньше': 'lt'}
+EXACT_OPERATOR = r'выше|ниже|более|меньше|[<>]'
+STOCK = {'in_stock': r'в наличии|in stock', 'out_of_stock': r'нет в наличии|не в наличии|out of stock',
+         'preorder': r'под заказ|preorder'}
 INPUT_RANGE_LABELS = {'input voltage', 'входное напряжение'}
 UNSUPPORTED = re.compile(r'[()|!<>=≤≥]|\b(?:except|unless|кроме|либо\s+либо|between|approximately|about|около|примерно)\b')
 CURRENCIES = {'руб': 'RUB', 'рублей': 'RUB', 'рубля': 'RUB', '₽': 'RUB', 'rub': 'RUB',
@@ -28,6 +33,7 @@ class Constraint:
     op: str
     value: float
     currency: str | None = None
+    upper: float | None = None
 
 @dataclass
 class Query:
@@ -40,6 +46,9 @@ class Query:
     low_voltage: bool = False
     currency: str | None = None
     warnings: list[str] = field(default_factory=list)
+    brands: list[str] = field(default_factory=list)
+    purposes: list[str] = field(default_factory=list)
+    stock_status: str | None = None
 
 def _pattern(names):
     return '|'.join(re.escape(n) for n in sorted(names, key=lambda n: (-len(n), n)))
@@ -64,10 +73,10 @@ def one_edit(a, b):
 @lru_cache(maxsize=32)
 def _quantity_pattern(units):
     return re.compile(
-        rf'(?<![\w.,-])(?:(?P<operator>{MINIMUM}|{MAXIMUM}|[<>])\s*)?'
+        rf'(?<![\w.,-])(?:(?P<operator>{MINIMUM}|{MAXIMUM}|{EXACT_OPERATOR})\s*)?'
         rf'(?P<number>{NUMBER}(?: \d{{3}}\b)*)\s*'
         rf'(?:(?:(?P<first_unit>{_pattern(units)})\s*)?'
-        rf'(?:-|–|—|to|до)\s*(?P<upper>{NUMBER}(?: \d{{3}}\b)*)\s*)?'
+        rf'(?P<separator>-|–|—|to|до)\s*(?P<upper>{NUMBER}(?: \d{{3}}\b)*)\s*)?'
         rf'(?P<unit>{_pattern(units)})(?!\w)'
     )
 
@@ -77,13 +86,56 @@ def _value(number, factor):
         raise UnsupportedQuery('Numeric value is too large')
     return value
 
+def _price_shorthand(source, config):
+    currency = config.default_currency
+    explicit = _pattern(CURRENCIES)
+    pattern = rf'(?<![\w.,])({NUMBER})\s*(?:тысяч(?:а|и)?|тыс\.?)(?!\w)(?:\s*({explicit})(?!\w))?'
+    def expand(match):
+        if currency is None and match[2] is None:
+            raise UnsupportedQuery('Price shorthand requires a configured default currency')
+        value = Decimal(match[1].replace(',', '.')) * 1000
+        return f'{value:f} {match[2] or currency.casefold()}'
+    source = re.sub(pattern, expand, source)
+    if currency is not None:
+        source = re.sub(
+            rf'(?<!\w)((?:от|from)\s+{NUMBER}(?: \d{{3}})*\s+(?:до|to)\s+{NUMBER}(?: \d{{3}})*)(?=\s*$)',
+            lambda match: f'{match[1]} {currency.casefold()}', source)
+    return source
+
+def _quantities(source, units):
+    pattern = _quantity_pattern(tuple(units))
+    for match in pattern.finditer(source):
+        first, last = match['first_unit'], match['unit']
+        # A standalone "до" starts another predicate after a complete
+        # quantity with a different unit dimension. A range introduced by
+        # "от" or joined by a dash still rejects inconsistent endpoints.
+        if (first and units[first][0] != units[last][0] and match['separator'] == 'до'
+                and not match['operator']):
+            middle = match.start('separator')
+            left = pattern.match(source, match.start(), middle)
+            right = pattern.match(source, middle, match.end())
+            if left and right:
+                yield left
+                yield right
+                continue
+        yield match
+
 def _clause(source, config, inherited=None):
     query = Query()
     if re.search(r'(?<!\w)[-−]\d', source):
         raise UnsupportedQuery('Negative quantities are unsupported')
-    source = re.sub(r'\b(two|двумя|два) (?=(?:batteries|аккумулятор\w*)\b)', '2 ', source)
-    units = {**config.units, **{key: ('price', 1) for key in CURRENCIES}}
-    quantities = list(_quantity_pattern(tuple(units)).finditer(source))
+    battery_words = r'(?:batter(?:y|ies)|аккумулятор\w*)'
+    for number, forms in [(1, 'one|одним|один|одной'), (2, 'two|двумя|два')]:
+        source = re.sub(rf'\b(?:{forms}) (?={battery_words}\b)', f'{number} ', source)
+    source = re.sub(r'\bбез аккумулятор(?:а|ов)\b', '0 аккумуляторов', source)
+    source = re.sub(r'\b(?:в диапазоне|with range)\s+(?=(?:от|from|\d))', '', source)
+    source = re.sub(r'\b(?:при просадке до|at a sag of)\s+(?=\d)', '', source)
+    source = _price_shorthand(source, config)
+    currencies = dict(CURRENCIES)
+    if config.default_currency:
+        currencies[config.default_currency.casefold()] = config.default_currency
+    units = {**config.units, **{key: ('price', 1) for key in currencies}}
+    quantities = list(_quantities(source, units))
     masked = list(source)
     for match in quantities:
         masked[match.start():match.end()] = ' ' * len(match[0])
@@ -116,6 +168,14 @@ def _clause(source, config, inherited=None):
     if low:
         query.low_voltage = True
         residual = re.sub(LOW, ' ', residual)
+    stock_phrases = {phrase: state for state, forms in STOCK.items() for phrase in forms.split('|')}
+    stock_pattern = rf'(?<![\w-])({_pattern(stock_phrases)})(?![\w-])'
+    stock_states = {stock_phrases[m[1]] for m in re.finditer(stock_pattern, residual)}
+    if len(stock_states) > 1:
+        raise UnsupportedQuery('Contradictory stock conditions')
+    if stock_states:
+        query.stock_status = stock_states.pop()
+        residual = re.sub(stock_pattern, ' ', residual)
     vocabulary = config.vocabulary
     pattern = re.compile(rf'(?<![\w-])({NEGATION})?({_pattern(vocabulary)})(?![\w-])') if vocabulary else None
     categories = set()
@@ -139,13 +199,20 @@ def _clause(source, config, inherited=None):
 
     if pattern:
         residual = pattern.sub(recognize, residual)
-    if UNSUPPORTED.search(residual) or re.search(r'\b(?:без|without|excluding|not|не)\b', residual) or re.search(r'\b(?:from|under|over|от|до|at least|at most|up to)\b', residual):
+    if UNSUPPORTED.search(residual) or re.search(r'\b(?:без|without|excluding|not|не)\b', residual) or re.search(r'\b(?:from|under|over|от|до|выше|ниже|более|меньше|at least|at most|up to)\b', residual):
         raise UnsupportedQuery('Unsupported or incomplete condition')
     if quantities and re.search(rf'(?<![\w-])(?:{_pattern(units)})(?![\w-])', residual):
         # A standalone Russian В is also a common preposition.
         without_preposition = re.sub(r'\bв\b', ' ', residual)
         if re.search(rf'(?<![\w-])(?:{_pattern(units)})(?![\w-])', without_preposition):
             raise UnsupportedQuery('Extra unit outside a numeric condition')
+    if re.search(r'\b(?:для|for)\b', residual):
+        # Keep the original generic home wording parseable, but disclose that
+        # the engine has not verified suitability without a purpose rule.
+        if re.search(r'\b(?:для|for)\s+[\w-]+', residual):
+            query.warnings.append('Suitability not verified: no configured purpose evidence.')
+    # Request fillers are ignored only when a substantive condition remains.
+    residual = re.sub(r'\b(?:нужен|нужна|нужно|подберите|покажите)\b', ' ', residual)
     for token in WORD.findall(residual):
         if token in STOP:
             continue
@@ -170,7 +237,7 @@ def _clause(source, config, inherited=None):
 
     for match, dimension, factor, explicit, coverage in selected:
         prefix, upper, unit = match['operator'], match['upper'], match['unit']
-        currency = CURRENCIES.get(unit)
+        currency = currencies.get(unit)
         if currency and query.currency not in (None, currency):
             raise UnsupportedQuery('Mixed currencies in one clause')
         if currency:
@@ -186,7 +253,7 @@ def _clause(source, config, inherited=None):
         if not field_name:
             raise UnsupportedQuery(f'Name the attribute for {unit}')
         first_dimension, first_factor = units.get(match['first_unit'], (dimension, factor))
-        if first_dimension != dimension or (match['first_unit'] and currency and CURRENCIES.get(match['first_unit']) != currency):
+        if first_dimension != dimension or (match['first_unit'] and currency and currencies.get(match['first_unit']) != currency):
             raise UnsupportedQuery('Range units do not match')
         number = _value(match['number'], first_factor)
         coverage = coverage or (not explicit and dimension == 'v'
@@ -200,21 +267,22 @@ def _clause(source, config, inherited=None):
                 raise UnsupportedQuery('Reversed numeric range')
             if coverage:
                 _cover_input(query, number, high, config)
+            elif field_name in config.attribute_ranges:
+                query.constraints.append(Constraint(field_name, 'covers', number, upper=high))
             else:
                 query.constraints.extend([Constraint(field_name, 'ge', number, currency),
                                           Constraint(field_name, 'le', high, currency)])
-        elif coverage and prefix is None:
+        elif coverage and prefix in (None, 'от', 'from'):
             _cover_input(query, number, number, config)
         else:
             op = STRICT.get(prefix)
             if op is None:
                 op = 'le' if prefix and re.fullmatch(MAXIMUM, prefix) else 'ge' if prefix else 'eq'
-            if coverage and prefix in ('от', 'from'):
-                op = 'le'
-            elif coverage:
+            if coverage:
                 raise UnsupportedQuery('Use a voltage interval or name the minimum or maximum input voltage')
             query.constraints.append(Constraint(field_name, op, number, currency))
-    if not any((categories, query.low_voltage, query.constraints, query.terms, query.features, query.fuels, query.excluded)):
+    if not any((categories, query.low_voltage, query.constraints, query.terms, query.features, query.fuels, query.excluded,
+                query.brands, query.purposes, query.stock_status)):
         raise UnsupportedQuery('Query contains no search condition')
     query.terms = list(dict.fromkeys(query.terms))
     query.features = list(dict.fromkeys(query.features))
@@ -276,6 +344,7 @@ def parse_clauses(text, config=DEFAULT_CONFIG):
                 break
             if (not first.constraints and clause.constraints and not clause.terms
                     and not clause.excluded and not clause.low_voltage
+                    and not clause.stock_status and not clause.purposes and not clause.brands
                     and clause.category == first.category
                     and not getattr(clause, 'features' if group == 'fuels' else 'fuels')):
                 value = getattr(clause, group)[0]

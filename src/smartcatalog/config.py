@@ -7,11 +7,11 @@ from types import MappingProxyType
 from .schema import ATTRIBUTES, UNITS, Attribute
 
 CATEGORIES = {
-    'generator': ('генератор', 'генераторы', 'генератора', 'generators'),
-    'stabilizer': ('стабилизатор', 'стабилизатора', 'стабилизаторы', 'stabilizers'),
-    'compressor': ('компрессор', 'компрессора', 'компрессоры'),
-    'drill': ('шуруповерт', 'шуруповерта', 'шуруповерты', 'дрель', 'дрели', 'drills'),
-    'welder': ('сварочный аппарат', 'сварка', 'сварочный', 'welding', 'welders'),
+    'generator': ('генератор', 'генераторы', 'генератора', 'генераторов', 'генератором', 'генератору', 'generators'),
+    'stabilizer': ('стабилизатор', 'стабилизатора', 'стабилизаторы', 'стабилизаторов', 'стабилизатором', 'stabilizers'),
+    'compressor': ('компрессор', 'компрессора', 'компрессоры', 'компрессоров', 'компрессором'),
+    'drill': ('шуруповерт', 'шуруповерта', 'шуруповерты', 'шуруповертов', 'шуруповертом', 'дрель', 'дрели', 'дрелей', 'дрелью', 'drills'),
+    'welder': ('сварочный аппарат', 'сварочные аппараты', 'сварочного аппарата', 'сварочник', 'сварочники', 'сварка', 'сварочный', 'welding', 'welders'),
 }
 FEATURES = {
     'inverter': ('инверторный', 'инверторные', 'инверторного', 'инвертора'),
@@ -58,6 +58,13 @@ class SearchConfig:
     features: Mapping = field(default_factory=lambda: FEATURES)
     fuels: Mapping = field(default_factory=lambda: FUELS)
     synonyms: Mapping = field(default_factory=dict)
+    purposes: Mapping = field(default_factory=dict)
+    brand_aliases: Mapping = field(default_factory=dict)
+    purpose_requirements: Mapping = field(default_factory=dict)
+    attribute_ranges: Mapping = field(default_factory=lambda: {
+        'tig_dc_current': ('tig_dc_min', 'tig_dc_max')
+    })
+    default_currency: str | None = None
     attributes: Mapping = field(default_factory=lambda: ATTRIBUTES)
     units: Mapping = field(default_factory=lambda: UNITS)
     defaults: Mapping = field(default_factory=lambda: DEFAULT_FIELDS)
@@ -68,13 +75,34 @@ class SearchConfig:
 
     def __post_init__(self):
         vocabulary = {}
-        for group in ('categories', 'features', 'fuels', 'synonyms'):
+        for group in ('categories', 'features', 'fuels', 'synonyms', 'purposes'):
             mapping = getattr(self, group)
             for name, key in aliases(mapping).items():
                 if name in vocabulary:
                     raise ValueError(f'Ambiguous vocabulary alias: {name}')
                 vocabulary[name] = (group, key)
             object.__setattr__(self, group, MappingProxyType({k: tuple(v) for k,v in mapping.items()}))
+        brands = {}
+        for name, entries in self.brand_aliases.items():
+            if (not isinstance(name, str) or not name.strip()
+                    or not isinstance(entries, (tuple, list)) or len(entries) > 100):
+                raise ValueError('Invalid brand configuration')
+            for entry in (name, *entries):
+                if not isinstance(entry, str) or not 1 <= len(normalize(entry)) <= 100:
+                    raise ValueError('Invalid brand alias')
+                alias = normalize(entry)
+                item = ('brands', normalize(name))
+                if alias in vocabulary and vocabulary[alias] != item:
+                    raise ValueError(f'Ambiguous vocabulary alias: {alias}')
+                if alias in brands and brands[alias] != item[1]:
+                    raise ValueError(f'Ambiguous brand alias: {alias}')
+                brands[alias] = item[1]
+                vocabulary[alias] = item
+        object.__setattr__(self, 'brand_aliases', MappingProxyType(brands))
+        if self.default_currency is not None and (
+            not isinstance(self.default_currency, str) or not re.fullmatch('[A-Z]{3}', self.default_currency)
+        ):
+            raise ValueError('Invalid default currency')
         object.__setattr__(self, 'vocabulary', MappingProxyType(vocabulary))
         attrs = dict(self.attributes)
         for key, spec in attrs.items():
@@ -83,6 +111,26 @@ class SearchConfig:
         object.__setattr__(self, 'attributes', MappingProxyType(attrs))
         object.__setattr__(self, 'attribute_aliases', MappingProxyType(
             aliases({key: spec.aliases for key, spec in attrs.items()})))
+        ranges = {}
+        for key, pair in self.attribute_ranges.items():
+            if key not in attrs:
+                continue
+            if (not isinstance(pair, (list, tuple)) or len(pair) != 2 or pair[0] == pair[1]
+                    or any(name not in attrs or attrs[name].unit != attrs[key].unit for name in pair)):
+                raise ValueError(f'Invalid range: {key}')
+            ranges[key] = tuple(pair)
+        object.__setattr__(self, 'attribute_ranges', MappingProxyType(ranges))
+        requirements = {}
+        for purpose, rules in self.purpose_requirements.items():
+            if purpose not in self.purposes or not isinstance(rules, (tuple, list)) or not rules:
+                raise ValueError('Invalid purpose rules')
+            for rule in rules:
+                if (not isinstance(rule, (list, tuple)) or len(rule) != 3 or rule[0] not in attrs
+                        or rule[1] not in ('ge', 'gt', 'le', 'lt', 'eq')
+                        or type(rule[2]) not in (int, float) or not 0 <= rule[2] <= 1e100):
+                    raise ValueError(f'Invalid purpose condition: {purpose}')
+            requirements[purpose] = tuple(map(tuple, rules))
+        object.__setattr__(self, 'purpose_requirements', MappingProxyType(requirements))
         units = {}
         if len(self.units) > 250:
             raise ValueError('Too many units')
@@ -115,13 +163,14 @@ class SearchConfig:
     @classmethod
     def from_dict(cls, data):
         """Overlay JSON configuration on included defaults."""
-        allowed = {'categories', 'features', 'fuels', 'synonyms', 'attributes', 'units', 'defaults'}
+        allowed = {'categories', 'features', 'fuels', 'synonyms', 'attributes', 'units', 'defaults',
+                   'brand_aliases', 'purposes', 'attribute_ranges', 'purpose_requirements', 'default_currency'}
         if not isinstance(data, dict) or set(data) - allowed:
             raise ValueError('Unknown configuration keys')
-        if any(not isinstance(value, dict) for value in data.values()):
+        if any(not isinstance(value, dict) for key, value in data.items() if key != 'default_currency'):
             raise ValueError('Configuration sections must be objects')
         kwargs = dict(data)
-        for section in ('categories', 'features', 'fuels', 'synonyms'):
+        for section in ('categories', 'features', 'fuels', 'synonyms', 'purposes'):
             if any(not isinstance(value, list) for value in kwargs.get(section, {}).values()):
                 raise ValueError(f'{section} values must be arrays of aliases')
         for value in kwargs.get('units', {}).values():
@@ -139,6 +188,9 @@ class SearchConfig:
                 kwargs[section] = {**base, **{k: (*base[k], *v) if section != 'units'
                     and k in base and isinstance(v, (list, tuple)) else v
                     for k, v in kwargs[section].items()}}
+        if 'attribute_ranges' in kwargs:
+            kwargs['attribute_ranges'] = {'tig_dc_current': ('tig_dc_min', 'tig_dc_max'),
+                                         **kwargs['attribute_ranges']}
         if 'defaults' in kwargs:
             kwargs['defaults'] = {**DEFAULT_FIELDS, **{
                 key: {**DEFAULT_FIELDS.get(key, {}), **value}

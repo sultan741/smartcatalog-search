@@ -12,7 +12,7 @@ RUNTIME = 'https://cdn.jsdelivr.net/pyodide/v0.28.3/full/'
 def build(destination):
     code = BytesIO()
     with ZipFile(code, 'w', compression=ZIP_DEFLATED) as archive:
-        for module in ('__init__', 'catalog', 'config', 'engine', 'query', 'schema'):
+        for module in ('__init__', 'catalog', 'config', 'engine', 'query', 'schema', 'text'):
             archive.write(PACKAGE / f'{module}.py', f'smartcatalog/{module}.py')
         archive.write(ROOT / 'examples' / 'catalog.json', 'catalog.json')
     encoded = base64.b64encode(code.getvalue()).decode('ascii')

@@ -7,7 +7,7 @@ class Attribute:
     aliases: tuple[str, ...]
 
 ATTRIBUTES = {
-    "rated_power": Attribute("kw", ("номинальная мощность", "rated power")),
+    "rated_power": Attribute("kw", ("номинальная мощность", "номинальной мощностью", "номинальной мощности", "rated power")),
     "max_power": Attribute("kw", ("максимальная мощность", "maximum power")),
     "engine_power": Attribute("kw", ("мощность двигателя", "engine power")),
     "consumed_power": Attribute("kw", ("потребляемая мощность", "consumed power")),
@@ -18,6 +18,8 @@ ATTRIBUTES = {
     "tank_volume": Attribute("l", ("объем ресивера", "tank volume")),
     "battery_count": Attribute("count", ("аккумуляторов", "batteries")),
     "tig_dc_current": Attribute("a", ("ток tig dc", "tig dc current")),
+    "tig_dc_min": Attribute("a", ("минимальный ток tig dc", "minimum tig dc current")),
+    "tig_dc_max": Attribute("a", ("максимальный ток tig dc", "maximum tig dc current")),
     "current": Attribute("a", ("ток", "current")),
     "noise": Attribute("db", ("шум", "noise")),
 }

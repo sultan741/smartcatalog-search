@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.1.1rc1 (unreleased)
+
+- Prioritize exact identifiers, add known-word keyboard repair and configurable brand aliases.
+- Add strict technical range membership, including TIG DC and documented stabilizer input bounds.
+- Support additional Russian quantities, stock filters, overlapping categories and evidence-based purposes.
+- Add stable API pagination, holdout scenarios and repeatable v0.1.0 versus candidate measurements.
+- Treat a stabilizer query such as «от 45 В» as an operating point. Products with incomplete input bounds require an explicit lower-bound-only query.
+
 ## 0.1.0 — 2027-01-01
 
 - Preserve shared quantities across simple fuel or feature alternatives.

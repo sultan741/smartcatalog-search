@@ -9,8 +9,8 @@ from .catalog import MAX_BYTES, MAX_PRODUCTS, decode_json, validate
 from .cli import read_bounded
 from .config import DEFAULT_CONFIG, SearchConfig
 
-TEXT_FIELDS = {'id', 'name', 'category', 'brand', 'model', 'description', 'currency'}
-MAPPED_FIELDS = TEXT_FIELDS | {'price', 'attributes', 'features', 'fuels'}
+TEXT_FIELDS = {'id', 'name', 'category', 'brand', 'model', 'description', 'currency', 'uid', 'sku', 'article', 'stock_status'}
+MAPPED_FIELDS = TEXT_FIELDS | {'price', 'attributes', 'features', 'fuels', 'categories', 'purposes'}
 
 def _number(value):
     if isinstance(value, bool):

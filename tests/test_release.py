@@ -30,7 +30,8 @@ def test_input_voltage_covers_point_and_entire_interval():
     assert ids(engine, 'Стабилизатор 150–250 В') == {'wide'}
     assert ids(engine, 'stabilizer input voltage from 100 V to 260 V') == {'wide'}
     assert ids(engine, 'stabilizer input voltage 220 V') == {'wide', 'high-min'}
-    assert ids(engine, 'stabilizer from 100 V') == {'wide', 'narrow', 'missing'}
+    assert ids(engine, 'stabilizer from 100 V') == {'wide', 'narrow'}
+    assert ids(engine, 'stabilizer minimum input voltage <= 100 V') == {'wide', 'narrow', 'missing'}
     assert ids(engine, 'stabilizer output voltage 260 V') == {'missing'}
 
 def test_reversed_input_bounds():

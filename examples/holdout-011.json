@@ -1,0 +1,51 @@
+{
+  "config": {
+    "default_currency": "RUB",
+    "categories": {"impact_driver": ["импакт"]},
+    "brand_aliases": {"Novara": ["новара", "новары"]},
+    "purposes": {"sprayer": ["для распылителя"]},
+    "attributes": {
+      "airflow": {"unit":"lmin","aliases":["выходной расход"]},
+      "pressure": {"unit":"bar","aliases":["давление"]}
+    },
+    "purpose_requirements": {"sprayer": [["airflow","ge",250],["pressure","ge",5]]}
+  },
+  "products": [
+    {"id":"p-111","uid":"A800014","name":"Small portable generator","category":"generator","brand":"Novara","model":"VX 8.5","stock_status":"in_stock","fuels":["petrol"],"attributes":{"rated_power":8.5}},
+    {"id":"p-112","name":"Generator diesel","category":"generator","brand":"Other","stock_status":"out_of_stock","fuels":["diesel"],"attributes":{"rated_power":8.5}},
+    {"id":"p-113","name":"Generator gasoline","category":"generator","brand":"Other","fuels":["petrol"],"attributes":{"rated_power":5.5}},
+    {"id":"p-121","name":"Workshop stabilizer","category":"stabilizer","attributes":{"input_min":38,"input_max":266}},
+    {"id":"p-122","name":"Workshop stabilizer","category":"stabilizer","attributes":{"input_min":44,"input_max":258}},
+    {"id":"p-123","name":"Workshop stabilizer","category":"stabilizer","attributes":{"input_min":39,"output_voltage":265}},
+    {"id":"p-131","name":"Compact compressor","category":"compressor","stock_status":"preorder","price":18350,"currency":"RUB","attributes":{"output_voltage":220,"airflow":260,"pressure":6}},
+    {"id":"p-132","name":"Compact compressor","category":"compressor","price":24500,"currency":"RUB","attributes":{"output_voltage":220,"airflow":240,"pressure":8}},
+    {"id":"p-133","name":"Compact compressor","category":"compressor","price":19000,"currency":"RUB","attributes":{"output_voltage":380,"airflow":290}},
+    {"id":"p-141","sku":"NX-55","name":"Compact cordless drill","category":"impact_driver","categories":["drill"],"attributes":{"battery_count":1}},
+    {"id":"p-142","article":"NX-56 24V","name":"Workshop drill","category":"drill","attributes":{"battery_count":0}},
+    {"id":"p-151","name":"Welding station","category":"welder","features":["tig_dc"],"attributes":{"tig_dc_min":6,"tig_dc_max":245}},
+    {"id":"p-152","name":"Welding station","category":"welder","features":["tig_ac"],"attributes":{"current":245}},
+    {"id":"p-153","name":"Welding station","category":"welder","features":["tig_dc"],"attributes":{"tig_dc_min":15,"tig_dc_max":225}}
+  ],
+  "cases": [
+    ["A800014",["p-111"]],["nx-55",["p-141"]],["NX-56 24V",["p-142"]],
+    ["VX 8.5",["p-111"]],["NX-57",[]],["генераторов новары",["p-111"]],
+    ["uty thfnjh",[]],["utythfnjh 5,5 кВт",["p-113"]],
+    ["генератор выше 8,5 кВт",[]],["генератор от 8 500 Вт",["p-111","p-112"]],
+    ["генератор 8,5 кВт в наличии",["p-111"]],
+    ["стабилизатор при просадке до 41 В",["p-121"]],
+    ["стабилизатор 41–261 В",["p-121"]],
+    ["стабилизатор 262 В",["p-121"]],
+    ["стабилизатор минимальное входное напряжение ниже 40 В",["p-121","p-123"]],
+    ["компрессор 220 В до 21 тысячи рублей",["p-131"]],
+    ["компрессор 380 В до 20 тыс.",["p-133"]],
+    ["компрессор для распылителя",["p-131"]],
+    ["компрессор под заказ",["p-131"]],
+    ["дрелей с одним аккумулятором",["p-141"]],
+    ["дрель без аккумулятора",["p-142"]],
+    ["TIG DC 8–230 ампер",["p-151"]],
+    ["сварочник TIG DC выше 225 А",["p-151"]],
+    ["сварочник TIG DC 140 ампер",["p-151","p-153"]],
+    ["TIG DC 246 А",[]],
+    ["генератор от 9 до 7 кВт",null]
+  ]
+}
