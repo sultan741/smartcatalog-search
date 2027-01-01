@@ -129,7 +129,15 @@ jobs:
             echo "Release already published. Existing release was not modified."
             exit 0
           fi
-          existing=$(gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$tag" --jq .object.sha || true)
+          tag_error=$(mktemp)
+          if ! existing=$(gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$tag" --jq .object.sha 2>"$tag_error"); then
+            if ! grep -Fq 'HTTP 404' "$tag_error"; then
+              cat "$tag_error" >&2
+              exit 1
+            fi
+            existing=''
+          fi
+          rm -f "$tag_error"
           if [ -z "$existing" ]; then
             gh api "repos/$GITHUB_REPOSITORY/git/refs" -f ref="refs/tags/$tag" -f sha="$GITHUB_SHA" --silent
           elif [ "$existing" != "$GITHUB_SHA" ]; then
