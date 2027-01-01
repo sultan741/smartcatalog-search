@@ -1,0 +1,176 @@
+[
+  {
+    "id": "g8",
+    "name": "Home inverter generator / Генератор для дома",
+    "category": "generator",
+    "brand": "ExampleWorks",
+    "model": "G8",
+    "attributes": {
+      "rated_power": 8,
+      "max_power": 9,
+      "engine_power": 12
+    },
+    "features": [
+      "inverter",
+      "silent"
+    ],
+    "fuels": [
+      "petrol",
+      "gas"
+    ],
+    "price": 95000,
+    "currency": "RUB"
+  },
+  {
+    "id": "g7",
+    "name": "Generator / Генератор 7",
+    "category": "generator",
+    "brand": "ExampleWorks",
+    "model": "G7",
+    "attributes": {
+      "rated_power": 7,
+      "max_power": 8
+    },
+    "fuels": [
+      "petrol"
+    ],
+    "price": 80000,
+    "currency": "RUB"
+  },
+  {
+    "id": "g10",
+    "name": "Generator / Генератор 10",
+    "category": "generator",
+    "brand": "ExampleWorks",
+    "model": "G10",
+    "attributes": {
+      "rated_power": 10,
+      "max_power": 11
+    },
+    "features": [
+      "inverter"
+    ],
+    "price": 120000,
+    "currency": "RUB"
+  },
+  {
+    "id": "s35",
+    "name": "Stabilizer / Стабилизатор 35",
+    "category": "stabilizer",
+    "brand": "ExampleWorks",
+    "model": "S35",
+    "attributes": {
+      "input_min": 35,
+      "output_voltage": 220,
+      "apparent_power": 10
+    }
+  },
+  {
+    "id": "s45",
+    "name": "Stabilizer / Стабилизатор 45",
+    "category": "stabilizer",
+    "brand": "ExampleWorks",
+    "model": "S45",
+    "attributes": {
+      "input_min": 45,
+      "output_voltage": 220,
+      "apparent_power": 15
+    }
+  },
+  {
+    "id": "s90",
+    "name": "Stabilizer / Стабилизатор 90",
+    "category": "stabilizer",
+    "brand": "ExampleWorks",
+    "model": "S90",
+    "attributes": {
+      "input_min": 90,
+      "output_voltage": 220
+    }
+  },
+  {
+    "id": "su",
+    "name": "Stabilizer unknown range",
+    "category": "stabilizer",
+    "brand": "ExampleWorks",
+    "model": "SU",
+    "attributes": {
+      "output_voltage": 45
+    }
+  },
+  {
+    "id": "c50",
+    "name": "Compressor / Компрессор",
+    "category": "compressor",
+    "brand": "ExampleWorks",
+    "model": "C50",
+    "attributes": {
+      "tank_volume": 50,
+      "consumed_power": 2.2
+    }
+  },
+  {
+    "id": "d2",
+    "name": "Cordless drill / Шуруповерт",
+    "category": "drill",
+    "brand": "ExampleWorks",
+    "model": "D2",
+    "attributes": {
+      "battery_count": 2
+    },
+    "features": [
+      "cordless"
+    ]
+  },
+  {
+    "id": "d1",
+    "name": "Cordless drill / Шуруповерт single",
+    "category": "drill",
+    "brand": "ExampleWorks",
+    "model": "D1",
+    "attributes": {
+      "battery_count": 1
+    },
+    "features": [
+      "cordless"
+    ]
+  },
+  {
+    "id": "w200",
+    "name": "TIG DC Welder / Сварочный аппарат",
+    "category": "welder",
+    "brand": "ExampleWorks",
+    "model": "W200",
+    "attributes": {
+      "tig_dc_current": 200,
+      "current": 220
+    },
+    "features": [
+      "tig_dc"
+    ]
+  },
+  {
+    "id": "w180",
+    "name": "TIG DC Welder",
+    "category": "welder",
+    "brand": "ExampleWorks",
+    "model": "W180",
+    "attributes": {
+      "tig_dc_current": 180,
+      "current": 200
+    },
+    "features": [
+      "tig_dc"
+    ]
+  },
+  {
+    "id": "lamp",
+    "name": "Desk lamp",
+    "category": "lighting",
+    "brand": "ExampleWorks",
+    "model": "LAMP",
+    "attributes": {
+      "consumed_power": 0.01
+    }
+  }
+]

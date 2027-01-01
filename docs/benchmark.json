@@ -1,0 +1,28 @@
+{
+  "python": "3.12.16",
+  "platform": "Linux-6.18.64-x86_64-with-glibc2.41",
+  "method": "5 warm searches; wall milliseconds; single process; synthetic data",
+  "results": [
+    {
+      "products": 100,
+      "build_ms": 0.57,
+      "median_search_ms": 0.19,
+      "max_search_ms": 1.35,
+      "matches": 8
+    },
+    {
+      "products": 1000,
+      "build_ms": 4.49,
+      "median_search_ms": 1.05,
+      "max_search_ms": 1.1,
+      "matches": 77
+    },
+    {
+      "products": 10000,
+      "build_ms": 45.36,
+      "median_search_ms": 10.3,
+      "max_search_ms": 10.73,
+      "matches": 770
+    }
+  ]
+}

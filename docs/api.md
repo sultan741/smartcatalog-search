@@ -1,0 +1,17 @@
+# REST API
+
+Start `smartcatalog examples/catalog.json`. OpenAPI: `/openapi.json`; interactive Swagger: `/docs`.
+
+| Method | Path | Purpose |
+|---|---|---|
+| GET | / | Interactive demo |
+| GET | /health | Status and catalog size |
+| GET | /search?q=...&limit=20 | Search, limit 1–100, query 1–500 chars |
+
+```sh
+curl -G http://127.0.0.1:8000/search --data-urlencode 'q=generator 8 kw'
+```
+
+200: `{ "query": {"category":"generator", "constraints":[{"attribute":"rated_power","op":"eq","value":8.0}], ...}, "total":1, "hits":[{"product":{...},"score":2.0,"reasons":[...] }], "method":"rules+lexical" }` (illustrative, not literal JSON).
+
+`total` counts all matches before limit; hits are deterministic, with id as final tiebreaker. Scores are heuristic, not confidence probabilities. 422 means invalid query/limit/range. There is no catalog upload endpoint or public mutation API. To integrate in an existing FastAPI service, call `create_app(products)` or use SearchEngine directly. Import JSON/CSV offline using `load_catalog(bytes, format)`; restart to replace the catalog.
