@@ -61,6 +61,7 @@
     "model": "S35",
     "attributes": {
       "input_min": 35,
+      "input_max": 260,
       "output_voltage": 220,
       "apparent_power": 10
     }
@@ -73,6 +74,7 @@
     "model": "S45",
     "attributes": {
       "input_min": 45,
+      "input_max": 240,
       "output_voltage": 220,
       "apparent_power": 15
     }
@@ -85,6 +87,7 @@
     "model": "S90",
     "attributes": {
       "input_min": 90,
+      "input_max": 280,
       "output_voltage": 220
     }
   },

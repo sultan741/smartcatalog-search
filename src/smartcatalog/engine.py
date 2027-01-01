@@ -71,7 +71,9 @@ class SearchEngine:
                 return None
             equal = math.isclose(actual, expected, rel_tol=1e-12, abs_tol=0)
             matches = {'eq': equal, 'ge': actual >= expected or equal,
-                       'le': actual <= expected or equal}
+                       'le': actual <= expected or equal,
+                       'lt': actual < expected and not equal,
+                       'gt': actual > expected and not equal}
             if not matches[condition.op]:
                 return None
             reasons.append(f'{condition.attribute}: {actual} {condition.op} {expected}')

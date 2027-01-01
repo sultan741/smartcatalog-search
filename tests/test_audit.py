@@ -43,7 +43,7 @@ def test_or_dedup_and_constraints(engine, industry):
 @pytest.mark.parametrize('query', ['generator or', 'or generator', 'without unknown',
                                    'drill (gas or inverter)', 'generator from',
                                    'generator rated power 10 kva', 'для дома',
-                                   'generator 8 kw except inverter', 'generator > 8 kw'])
+                                   'generator 8 kw except inverter', 'generator >> 8 kw'])
 def test_unsupported_is_explicit(engine, query):
     with pytest.raises(UnsupportedQuery):
         engine.search(query)

@@ -16,6 +16,7 @@ Canonical numeric fields:
 | consumed_power | kW | Electrical input power |
 | apparent_power | kVA | Apparent power |
 | input_min | V | Minimum working input voltage |
+| input_max | V | Maximum working input voltage |
 | output_voltage | V | Output voltage |
 | tank_volume | L | Receiver volume |
 | battery_count | count | Included batteries |
@@ -28,3 +29,5 @@ Categories with built-in RU/EN aliases: generator, stabilizer, compressor, drill
 Limits: 5 MB encoded input, 50,000 rows, 100 attributes/product. Unknown attributes are preserved for integrations; declared custom attributes are checked by supplying the same config to the loader and engine. Imports are atomic: invalid rows reject the entire catalog. No network downloads, archive extraction, pickle or execution. Treat returned product text as untrusted; the demo uses textContent.
 
 Stage 2 requires a currency code with price. Blank CSV feature/fuel cells omit the field; use `[]` to explicitly declare known absence. This matters for negation. Duplicate JSON keys, duplicate or ragged CSV headers/records, surrogates, excessive nesting and non-finite numeric values are rejected. Numeric attributes declared in the active configuration are validated by both loading and engine initialization. Unknown bounded JSON metadata remains visible to API callers. Use the external export adapter to include only necessary fields.
+
+Populate both working voltage bounds from manufacturer data. Do not infer input limits from output ratings. Point and full-interval search requires both bounds. One-sided minimum search accepts older entries containing only the lower edge. Import rejects a documented minimum greater than the maximum.

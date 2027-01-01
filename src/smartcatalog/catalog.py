@@ -58,6 +58,9 @@ def validate(rows, *, config=DEFAULT_CONFIG):
             spec = config.attributes.get(key)
             if spec and (not _finite(value) or (spec.unit == 'count' and int(value) != value)):
                 raise ValueError(f'Invalid numeric attribute: {key}')
+        if {'input_min', 'input_max'} <= config.attributes.keys() and {'input_min', 'input_max'} <= attrs.keys():
+            if attrs['input_min'] > attrs['input_max']:
+                raise ValueError('Reversed working input voltage bounds')
         currency = product.get('currency')
         if 'currency' in product and (not isinstance(currency, str) or not re.fullmatch('[A-Z]{3}', currency)):
             raise ValueError('Invalid currency')

@@ -45,8 +45,32 @@ jobs:
           else:
               raise RuntimeError('Server did not start')
           PY
-          python examples/check_ui.py
+          SCREENSHOT_DIR="$RUNNER_TEMP/demo-assets" python examples/check_ui.py
+      - name: Test the static browser build and archive the demo
+        run: |
+          python examples/build_browser_demo.py "$RUNNER_TEMP/static-demo"
+          python -m http.server 8100 --bind 127.0.0.1 --directory "$RUNNER_TEMP/static-demo" &
+          python - <<'PY'
+          import time, urllib.request
+          for _ in range(50):
+              try:
+                  urllib.request.urlopen('http://127.0.0.1:8100', timeout=1).close()
+                  break
+              except OSError:
+                  time.sleep(0.1)
+          else:
+              raise RuntimeError('Static demo did not start')
+          PY
+          DEMO_URL=http://127.0.0.1:8100 python examples/check_ui.py
+          (cd "$RUNNER_TEMP/static-demo" && zip "$RUNNER_TEMP/demo-assets/smartcatalog-demo-v0.1.0.zip" index.html .nojekyll)
+      - uses: actions/upload-artifact@v4
+        with:
+          name: browser-demonstration
+          path: ${{ runner.temp }}/demo-assets
+          if-no-files-found: error
   package:
+    outputs:
+      version: ${{ steps.version.outputs.version }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -64,3 +88,95 @@ jobs:
           /tmp/catalog-wheel/bin/smartcatalog-adapt examples/vendor-export.csv examples/vendor-mapping.json --config examples/industry-config.json > /tmp/adapted.json
           /tmp/catalog-wheel/bin/pip freeze --exclude smartcatalog-search > /tmp/runtime.txt
           pip-audit --requirement /tmp/runtime.txt --no-deps --disable-pip
+      - name: Record project version
+        id: version
+        run: |
+          version=$(python -c 'import tomllib; print(tomllib.load(open("pyproject.toml", "rb"))["project"]["version"])')
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: python-distributions
+          path: |
+            dist/*.whl
+            dist/*.tar.gz
+          if-no-files-found: error
+  release:
+    name: Publish v0.1.0 on GitHub
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && github.repository == 'sultan741/smartcatalog-search' && needs.package.outputs.version == '0.1.0'
+    needs: [test, docker, browser, package]
+    runs-on: ubuntu-latest
+    concurrency: smartcatalog-release-v0-1-0
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: python-distributions
+          path: release-assets
+      - uses: actions/download-artifact@v4
+        with:
+          name: browser-demonstration
+          path: release-assets
+      - name: Tag verified commit and publish validated assets
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tag=v0.1.0
+          if gh release view "$tag" --json isDraft --jq .isDraft | grep -Fxq false; then
+            echo "Release already published. Existing release was not modified."
+            exit 0
+          fi
+          existing=$(gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$tag" --jq .object.sha || true)
+          if [ -z "$existing" ]; then
+            gh api "repos/$GITHUB_REPOSITORY/git/refs" -f ref="refs/tags/$tag" -f sha="$GITHUB_SHA" --silent
+          elif [ "$existing" != "$GITHUB_SHA" ]; then
+            echo "Existing tag points to a different commit."
+            exit 1
+          fi
+          (cd release-assets && sha256sum ./*.whl ./*.tar.gz ./*.zip ./*.png > SHA256SUMS)
+          if gh release view "$tag" --json isDraft --jq .isDraft | grep -Fxq true; then
+            gh release upload "$tag" release-assets/* --clobber
+          else
+            gh release create "$tag" release-assets/* --verify-tag --draft \
+              --title "SmartCatalog Search v0.1.0" --notes-file docs/github-release-v0.1.0.md
+          fi
+          gh release edit "$tag" --draft=false --latest
+  published-install:
+    name: Install from published GitHub Release
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs: release
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Download, verify and install both distributions
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release download v0.1.0 --repo "$GITHUB_REPOSITORY" --dir release-download
+          (cd release-download && sha256sum -c SHA256SUMS)
+          for kind in wheel sdist; do
+            python -m venv "$RUNNER_TEMP/smartcatalog-$kind"
+            environment="$RUNNER_TEMP/smartcatalog-$kind"
+            if [ "$kind" = wheel ]; then
+              "$environment/bin/pip" install release-download/*.whl
+            else
+              "$environment/bin/pip" install release-download/*.tar.gz
+            fi
+            "$environment/bin/pip" check
+            "$environment/bin/python" - <<'PY'
+          from importlib.metadata import version
+          from smartcatalog import SearchEngine
+          assert version('smartcatalog-search') == '0.1.0'
+          rows = [{'id': 'g', 'name': 'Example', 'category': 'generator',
+                   'attributes': {'rated_power': 8}}]
+          assert SearchEngine(rows).search('generator 8 kW')['total'] == 1
+          PY
+            "$environment/bin/smartcatalog-adapt" --help
+          done

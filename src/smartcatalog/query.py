@@ -1,5 +1,5 @@
 """Inspect a bounded RU/EN query as a disjunction of strict clauses."""
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from functools import lru_cache
 import math
 import re
@@ -13,6 +13,8 @@ LOW = r'\b(?:низк\w*\s+напряж\w*|low voltage)\b'
 NEGATION = r'\b(?:без|without|excluding|not|не)\s+'
 MINIMUM = r'от|from|over|at least|не менее|>=|≥'
 MAXIMUM = r'до|under|up to|at most|не более|<=|≤'
+STRICT = {'>': 'gt', '<': 'lt', 'over': 'gt', 'under': 'lt'}
+INPUT_RANGE_LABELS = {'input voltage', 'входное напряжение'}
 UNSUPPORTED = re.compile(r'[()|!<>=≤≥]|\b(?:except|unless|кроме|либо\s+либо|between|approximately|about|около|примерно)\b')
 CURRENCIES = {'руб': 'RUB', 'рублей': 'RUB', 'рубля': 'RUB', '₽': 'RUB', 'rub': 'RUB',
               'usd': 'USD', '$': 'USD', 'eur': 'EUR', '€': 'EUR'}
@@ -62,10 +64,10 @@ def one_edit(a, b):
 @lru_cache(maxsize=32)
 def _quantity_pattern(units):
     return re.compile(
-        rf'(?<![\w.,-])(?:(?P<operator>{MINIMUM}|{MAXIMUM})\s*)?'
+        rf'(?<![\w.,-])(?:(?P<operator>{MINIMUM}|{MAXIMUM}|[<>])\s*)?'
         rf'(?P<number>{NUMBER}(?: \d{{3}}\b)*)\s*'
-        rf'(?:(?P<first_unit>{_pattern(units)})\s*)?'
-        rf'(?:(?:-|–|to|до)\s*(?P<upper>{NUMBER})\s*)?'
+        rf'(?:(?:(?P<first_unit>{_pattern(units)})\s*)?'
+        rf'(?:-|–|—|to|до)\s*(?P<upper>{NUMBER}(?: \d{{3}}\b)*)\s*)?'
         rf'(?P<unit>{_pattern(units)})(?!\w)'
     )
 
@@ -94,19 +96,21 @@ def _clause(source, config, inherited=None):
         dimension, factor = units[unit]
         context = source[previous_end:match.start()]
         explicit = None
+        coverage = False
         if labels:
             label = re.search(rf'(?<![\w-])({_pattern(labels)})\s*(?:на\s+|of\s+)?$', context)
             if label:
                 explicit = labels[label[1]]
+                coverage = label[1] in INPUT_RANGE_LABELS
                 if config.attributes[explicit].unit != dimension:
                     raise UnsupportedQuery('Unit does not match attribute')
                 start = previous_end + label.start()
                 masked[start:match.start()] = ' ' * (match.start() - start)
-        selected.append((match, dimension, factor, explicit))
+        selected.append((match, dimension, factor, explicit, coverage))
         previous_end = match.end()
 
     residual = ''.join(masked)
-    if any(field == 'tig_dc_current' for _, _, _, field in selected):
+    if any(field == 'tig_dc_current' for _, _, _, field, _ in selected):
         query.features.append('tig_dc')
     low = re.search(LOW, residual)
     if low:
@@ -137,6 +141,11 @@ def _clause(source, config, inherited=None):
         residual = pattern.sub(recognize, residual)
     if UNSUPPORTED.search(residual) or re.search(r'\b(?:без|without|excluding|not|не)\b', residual) or re.search(r'\b(?:from|under|over|от|до|at least|at most|up to)\b', residual):
         raise UnsupportedQuery('Unsupported or incomplete condition')
+    if quantities and re.search(rf'(?<![\w-])(?:{_pattern(units)})(?![\w-])', residual):
+        # A standalone Russian В is also a common preposition.
+        without_preposition = re.sub(r'\bв\b', ' ', residual)
+        if re.search(rf'(?<![\w-])(?:{_pattern(units)})(?![\w-])', without_preposition):
+            raise UnsupportedQuery('Extra unit outside a numeric condition')
     for token in WORD.findall(residual):
         if token in STOP:
             continue
@@ -159,7 +168,7 @@ def _clause(source, config, inherited=None):
         query.category = config.low_voltage_category
         query.warnings.append('Ranked by minimum working input voltage; no threshold assumed.')
 
-    for match, dimension, factor, explicit in selected:
+    for match, dimension, factor, explicit, coverage in selected:
         prefix, upper, unit = match['operator'], match['upper'], match['unit']
         currency = CURRENCIES.get(unit)
         if currency and query.currency not in (None, currency):
@@ -180,16 +189,30 @@ def _clause(source, config, inherited=None):
         if first_dimension != dimension or (match['first_unit'] and currency and CURRENCIES.get(match['first_unit']) != currency):
             raise UnsupportedQuery('Range units do not match')
         number = _value(match['number'], first_factor)
+        coverage = coverage or (not explicit and dimension == 'v'
+                                and query.category == config.low_voltage_category
+                                and field_name == 'input_min')
         if upper:
+            if prefix not in (None, 'from', 'от'):
+                raise UnsupportedQuery('A comparator cannot qualify a complete range')
             high = _value(upper, factor)
             if high < number:
                 raise UnsupportedQuery('Reversed numeric range')
-            query.constraints.extend([Constraint(field_name, 'ge', number, currency),
-                                      Constraint(field_name, 'le', high, currency)])
+            if coverage:
+                _cover_input(query, number, high, config)
+            else:
+                query.constraints.extend([Constraint(field_name, 'ge', number, currency),
+                                          Constraint(field_name, 'le', high, currency)])
+        elif coverage and prefix is None:
+            _cover_input(query, number, number, config)
         else:
-            op = 'le' if prefix and re.fullmatch(MAXIMUM, prefix) else 'ge' if prefix else 'eq'
-            if field_name == config.low_voltage_attribute and prefix in ('от', 'from'):
+            op = STRICT.get(prefix)
+            if op is None:
+                op = 'le' if prefix and re.fullmatch(MAXIMUM, prefix) else 'ge' if prefix else 'eq'
+            if coverage and prefix in ('от', 'from'):
                 op = 'le'
+            elif coverage:
+                raise UnsupportedQuery('Use a voltage interval or name the minimum or maximum input voltage')
             query.constraints.append(Constraint(field_name, op, number, currency))
     if not any((categories, query.low_voltage, query.constraints, query.terms, query.features, query.fuels, query.excluded)):
         raise UnsupportedQuery('Query contains no search condition')
@@ -197,15 +220,79 @@ def _clause(source, config, inherited=None):
     query.features = list(dict.fromkeys(query.features))
     return query
 
+def _cover_input(query, start, end, config):
+    if 'input_min' not in config.attributes or 'input_max' not in config.attributes:
+        raise UnsupportedQuery('Both working input voltage bounds must be configured')
+    query.constraints.extend([Constraint('input_min', 'le', start),
+                              Constraint('input_max', 'ge', end)])
+
+def _check_consistency(query):
+    if (('categories', query.category) in query.excluded
+            or any(value in getattr(query, group) for group, value in query.excluded
+                   if group in ('features', 'fuels'))):
+        raise UnsupportedQuery('Contradictory included and excluded conditions')
+    bounds = {}
+    for constraint in query.constraints:
+        low, high = bounds.setdefault(constraint.attribute, ([], []))
+        if constraint.op in ('ge', 'gt', 'eq'):
+            low.append((constraint.value, constraint.op == 'gt'))
+        if constraint.op in ('le', 'lt', 'eq'):
+            high.append((constraint.value, constraint.op == 'lt'))
+    for low, high in bounds.values():
+        if low and high:
+            a, strict_a = max(low)
+            reversed_b, strict_b = max((-value, strict) for value, strict in high)
+            b = -reversed_b
+            equal = math.isclose(a, b, rel_tol=1e-12, abs_tol=0)
+            if (a > b and not equal) or (equal and (strict_a or strict_b)):
+                raise UnsupportedQuery('Contradictory numeric conditions')
+
 def parse_clauses(text, config=DEFAULT_CONFIG):
     if not isinstance(text, str) or not text.strip() or len(text) > 500:
         raise ValueError('Query must contain 1–500 characters')
     parts = re.split(r'(?<![\w-])(?:or|или|либо)(?![\w-])', normalize(text))
     if len(parts) > 8 or any(not part.strip() for part in parts):
         raise UnsupportedQuery('Expected one to eight nonempty OR clauses')
-    clauses = [_clause(parts[0], config)]
+    first = _clause(parts[0], config)
+    clauses = [first]
+    shorthand = []
+    alternative_group = None
     for part in parts[1:]:
-        clauses.append(_clause(part, config, inherited=clauses[0].category))
+        part = part.strip()
+        alias = config.vocabulary.get(part)
+        if alias in first.excluded or (alias and any(group == alias[0] for group, _ in first.excluded)
+                                        and not getattr(first, alias[0], None)):
+            raise UnsupportedQuery('Repeat the exclusion explicitly in each alternative')
+        clause = _clause(part, config, inherited=first.category)
+        # A standalone same-kind value replaces one alternative, preserving the
+        # first clause's category, numeric conditions and other qualifiers.
+        for group in ('fuels', 'features'):
+            if len(getattr(first, group)) != 1 or len(getattr(clause, group)) != 1:
+                continue
+            if alias and alias[0] == group:
+                alternative_group = group if alternative_group in (None, group) else 'mixed'
+                clause = replace(first, **{group: [alias[1]]})
+                shorthand.append(len(clauses))
+                break
+            if (not first.constraints and clause.constraints and not clause.terms
+                    and not clause.excluded and not clause.low_voltage
+                    and clause.category == first.category
+                    and not getattr(clause, 'features' if group == 'fuels' else 'fuels')):
+                value = getattr(clause, group)[0]
+                names = [name for name, entry in config.vocabulary.items() if entry == (group, value)]
+                # A trailing numeric condition can be shared by a list of aliases.
+                # Explicit complete clauses keep independent conditions.
+                if (len(shorthand) == len(clauses) - 1
+                        and len(clauses) == len(parts) - 1
+                        and alternative_group in (None, group)
+                        and re.match(rf'(?:{_pattern(names)})(?![\w-])\s+', part)):
+                    constraint_fields = {'constraints': clause.constraints, 'currency': clause.currency}
+                    clauses = [replace(item, **constraint_fields) for item in clauses]
+                    clause = replace(clauses[0], **{group: [value]})
+                    break
+        clauses.append(clause)
+    for clause in clauses:
+        _check_consistency(clause)
     return clauses
 
 def parse(text, attributes=None):
