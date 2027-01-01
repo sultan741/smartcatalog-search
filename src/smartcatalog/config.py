@@ -71,6 +71,7 @@ class SearchConfig:
     low_voltage_category: str | None = 'stabilizer'
     low_voltage_attribute: str | None = 'input_min'
     vocabulary: Mapping = field(init=False, repr=False)
+    brand_lookup: Mapping = field(init=False, repr=False)
     attribute_aliases: Mapping = field(init=False, repr=False)
 
     def __post_init__(self):
@@ -98,7 +99,9 @@ class SearchConfig:
                     raise ValueError(f'Ambiguous brand alias: {alias}')
                 brands[alias] = item[1]
                 vocabulary[alias] = item
-        object.__setattr__(self, 'brand_aliases', MappingProxyType(brands))
+        object.__setattr__(self, 'brand_aliases', MappingProxyType(
+            {name: tuple(entries) for name, entries in self.brand_aliases.items()}))
+        object.__setattr__(self, 'brand_lookup', MappingProxyType(brands))
         if self.default_currency is not None and (
             not isinstance(self.default_currency, str) or not re.fullmatch('[A-Z]{3}', self.default_currency)
         ):

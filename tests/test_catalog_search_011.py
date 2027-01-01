@@ -1,3 +1,5 @@
+from dataclasses import replace
+
 import pytest
 
 from smartcatalog import SearchConfig, SearchEngine, UnsupportedQuery
@@ -24,6 +26,7 @@ def test_identifier_precedence_and_no_editing_identifiers():
 
 def test_layout_brand_alias_and_word_form():
     config = SearchConfig.from_dict({'brand_aliases': {'Fjell': ['фьелль', 'фьелля']}})
+    config = replace(config, default_currency='RUB')
     engine = SearchEngine([row('a','Portable unit','generator',{'rated_power':8},brand='Fjell'),
                            row('b','Fjell compatible','generator',{'rated_power':8},brand='Other')], config=config)
     assert ids(engine.search('генераторов фьелля')) == ['a']
@@ -103,3 +106,22 @@ def test_stable_pagination_via_api_preserves_existing_fields():
     assert first['next_offset'] == 100 and last['next_offset'] is None
     assert {'query','total','hits','method'} <= first.keys()
     assert client.get('/search', params={'q':'generator','offset':-1}).status_code == 422
+
+def test_store_defined_operating_range_and_missing_bound():
+    config = SearchConfig.from_dict({
+        'categories': {'piping': ['труба']},
+        'attributes': {'pressure':{'unit':'bar','aliases':['рабочее давление']},
+                       'pressure_min':{'unit':'bar','aliases':['минимум давления']},
+                       'pressure_max':{'unit':'bar','aliases':['максимум давления']}},
+        'units': {'бар':['bar',1]},
+        'defaults': {'piping': {'bar':'pressure'}},
+        'attribute_ranges': {'pressure':['pressure_min','pressure_max']},
+    })
+    engine = SearchEngine([
+        row('a', 'Synthetic pipe', 'piping', {'pressure_min':1,'pressure_max':12}),
+        row('b', 'Synthetic pipe', 'piping', {'pressure_min':8,'pressure_max':14}),
+        row('c', 'Synthetic pipe', 'piping', {'pressure_max':12}),
+    ], config=config)
+    assert ids(engine.search('труба 6 бар')) == ['a']
+    assert ids(engine.search('труба 9–12 бар')) == ['a', 'b']
+    assert ids(engine.search('труба 6–13 бар')) == []

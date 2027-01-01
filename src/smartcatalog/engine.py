@@ -47,7 +47,7 @@ class SearchEngine:
             categories = {product['category'], *product.get('categories', [])}
             self._categories[pid] = categories
             brand = normalize(product.get('brand', ''))
-            self._brands[pid] = self.config.brand_aliases.get(brand, brand)
+            self._brands[pid] = self.config.brand_lookup.get(brand, brand)
             words = ' '.join([*(product.get(key, '') for key in
                                ('name', 'brand', 'description', *IDENTIFIERS)), *categories])
             self._tokens[pid] = frozenset(WORD.findall(normalize(words)))
