@@ -1,0 +1,33 @@
+[
+  {
+    "id": "839024238452",
+    "name": "YOKOMOTO генератор 6500 EB",
+    "brand": "YOKOMOTO",
+    "model": "6500 EB",
+    "category": "generator",
+    "fuels": ["petrol"],
+    "attributes": {"rated_power": 5, "max_power": 5.5},
+    "source": "https://svar-experts.ru/catalog/tproduct/839024238452-generator-benzinovii-yokomoto-6500-eb"
+  },
+  {
+    "id": "714561959482",
+    "name": "YOKOMOTO инверторный генератор 9800 OIX",
+    "brand": "YOKOMOTO",
+    "model": "9800 OIX",
+    "category": "generator",
+    "features": ["inverter"],
+    "fuels": ["petrol"],
+    "attributes": {"rated_power": 8.5, "max_power": 9, "output_voltage": 230},
+    "source": "https://svar-experts.ru/catalog/tproduct/714561959482-generator-invertornii-yokomoto-9800-oix"
+  },
+  {
+    "id": "657612430384",
+    "name": "Бензиновый генератор Voltberry V6000EKX",
+    "brand": "VOLTBERRY",
+    "model": "V6000EKX",
+    "category": "generator",
+    "fuels": ["petrol"],
+    "attributes": {"rated_power": 5, "max_power": 5.5, "output_voltage": 220},
+    "source": "https://svar-experts.ru/catalog/tproduct/657612430384-benzinovyi-generator-voltberry-v6000ekx"
+  }
+]

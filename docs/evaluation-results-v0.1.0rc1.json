@@ -1,0 +1,11 @@
+{
+  "queries": 28,
+  "exact_sets": 28,
+  "expected_rejections": 4,
+  "true_positives": 22,
+  "false_positives": 0,
+  "false_negatives": 0,
+  "micro_precision": 1.0,
+  "micro_recall": 1.0,
+  "errors": []
+}

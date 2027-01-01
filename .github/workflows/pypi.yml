@@ -1,0 +1,35 @@
+name: Publish to PyPI
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  distributions:
+    if: github.ref == 'refs/heads/main' && github.repository == 'sultan741/smartcatalog-search'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download the published v0.1.0 distributions
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release download v0.1.0 --repo "$GITHUB_REPOSITORY" --dir downloaded
+          (cd downloaded && sha256sum -c SHA256SUMS)
+          mkdir dist
+          cp downloaded/*.whl downloaded/*.tar.gz dist/
+      - uses: actions/upload-artifact@v4
+        with:
+          name: checked-pypi-distributions
+          path: dist/
+          if-no-files-found: error
+  publish:
+    needs: distributions
+    runs-on: ubuntu-latest
+    environment: pypi
+    permissions:
+      id-token: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: checked-pypi-distributions
+          path: dist/
+      - uses: pypa/gh-action-pypi-publish@release/v1

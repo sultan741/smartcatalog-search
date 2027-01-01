@@ -1,0 +1,31 @@
+name: Public demo
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  deploy:
+    if: github.ref == 'refs/heads/main' && github.repository == 'sultan741/smartcatalog-search'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/configure-pages@v5
+      - name: Download verified public demo
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release download v0.1.0 --repo "$GITHUB_REPOSITORY" --dir downloaded \
+            --pattern smartcatalog-demo-v0.1.0.zip --pattern SHA256SUMS
+          (cd downloaded && grep '  ./smartcatalog-demo-v0.1.0.zip$' SHA256SUMS | sha256sum -c)
+          unzip -q downloaded/smartcatalog-demo-v0.1.0.zip -d public
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: public
+      - uses: actions/deploy-pages@v4
+        id: deployment

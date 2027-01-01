@@ -1,0 +1,25 @@
+{
+  "categories": {
+    "laptop": ["laptops", "ноутбук", "ноутбуки"],
+    "washer": ["washing machine", "стиральная машина", "стиральные машины"],
+    "insulation": ["insulation board", "утеплитель", "теплоизоляция"]
+  },
+  "attributes": {
+    "memory": {"unit": "gb", "aliases": ["ram", "memory", "оперативная память"]},
+    "load_capacity": {"unit": "kg", "aliases": ["capacity", "загрузка"]},
+    "thickness": {"unit": "mm", "aliases": ["толщина"]}
+  },
+  "units": {
+    "gb": ["gb", 1], "гб": ["gb", 1],
+    "kg": ["kg", 1], "кг": ["kg", 1],
+    "mm": ["mm", 1], "мм": ["mm", 1],
+    "cm": ["mm", 10], "см": ["mm", 10]
+  },
+  "defaults": {
+    "laptop": {"gb": "memory"},
+    "washer": {"kg": "load_capacity"},
+    "insulation": {"mm": "thickness"}
+  },
+  "features": {"steam": ["пар", "с паром"]},
+  "synonyms": {"quietline": ["тихая серия", "quiet series"]}
+}
