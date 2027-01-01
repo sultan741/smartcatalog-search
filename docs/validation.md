@@ -2,7 +2,7 @@
 
 Executed locally on Python 3.12.16/Linux:
 
-- `pytest -q`: **46 passed**, 0 failures, 0.32 s. Two dependency deprecation warnings (anyio pytest integration and Starlette/httpx); no test failures.
+- `pytest -q`: **47 passed**, 0 failures, 0.40 s. Two dependency deprecation warnings (anyio pytest integration and Starlette/httpx); no test failures.
 - All ten requested example queries, exact expected product IDs against synthetic specifications.
 - Rated versus maximum/engine power, TIG DC versus generic current, input versus output voltage, no apparent/active power conversion, unknown data exclusion, inclusive bounds, decimals, negative quantity rejection, reversed ranges, dynamic result counts.
 - JSON/CSV import, malformed data, oversized bytes, duplicate IDs, NaN and boolean numeric rejection; REST routes and invalid parameters. Data strings stay data; the demo renders with textContent.
@@ -18,6 +18,7 @@ Executed locally on Python 3.12.16/Linux:
 - Numeric battery phrase left a stray text token; removed the consumed phrase.
 - Multiple power predicates selected an earlier label; use the nearest preceding compatible label.
 - Negative quantities could be read as positive; reject explicit negatives.
+- Generic current label could override a more specific TIG DC label; prefer longer aliases ending at the same position.
 
 ## Not completed / blocked
 

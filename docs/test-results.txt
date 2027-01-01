@@ -1,1 +1,1 @@
-46 passed, 2 dependency deprecation warnings in 0.32s (Python 3.12.16). See validation.md.
+47 passed, 2 dependency deprecation warnings in 0.40s (Python 3.12.16). See validation.md.

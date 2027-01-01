@@ -63,8 +63,8 @@ def parse(text: str, attributes=None):
         prefix, n, upper, unit = m.groups()
         dim, factor = UNITS[unit]
         context = s[max(0, m.start()-40):m.start()]
-        candidates = [(context.rfind(alias), key) for key, spec in registry.items() if spec.unit == dim for alias in spec.aliases if alias in context]
-        attr = max(candidates)[1] if candidates else None
+        candidates = [(context.rfind(alias) + len(alias), len(alias), key) for key, spec in registry.items() if spec.unit == dim for alias in spec.aliases if alias in context]
+        attr = max(candidates)[2] if candidates else None
         if attr is None:
             attr = {'kw': 'rated_power' if q.category == 'generator' else 'consumed_power', 'kva': 'apparent_power', 'v': 'input_min' if q.category == 'stabilizer' else 'output_voltage', 'l': 'tank_volume', 'a': 'tig_dc_current' if 'tig_dc' in q.features else 'current', 'db': 'noise'}[dim]
         value = float(n.replace(',', '.')) * factor
