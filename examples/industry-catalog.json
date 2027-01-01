@@ -1,0 +1,9 @@
+[
+  {"id":"l8","name":"Travel laptop 8","category":"laptop","brand":"Northwind","model":"X-8","attributes":{"memory":8}},
+  {"id":"l16","name":"Travel laptop 16","category":"laptop","brand":"Northwind","model":"X-16","attributes":{"memory":16}},
+  {"id":"w6","name":"Quietline washer 6","category":"washer","features":[],"attributes":{"load_capacity":6}},
+  {"id":"w8","name":"Quietline washer 8","category":"washer","features":["steam"],"attributes":{"load_capacity":8}},
+  {"id":"wu","name":"Washer 8 unknown features","category":"washer","attributes":{"load_capacity":8}},
+  {"id":"m30","name":"Mineral insulation board","category":"insulation","attributes":{"thickness":30}},
+  {"id":"m50","name":"Mineral insulation board","category":"insulation","attributes":{"thickness":50}}
+]

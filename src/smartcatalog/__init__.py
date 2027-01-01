@@ -2,4 +2,7 @@
 from .engine import SearchEngine
 from .catalog import load_catalog
 
-__all__ = ["SearchEngine", "load_catalog"]
+from .config import SearchConfig
+from .query import UnsupportedQuery
+
+__all__ = ["SearchEngine", "load_catalog", "SearchConfig", "UnsupportedQuery"]

@@ -1,0 +1,56 @@
+{
+  "python": "3.12.16",
+  "requests_per_case": 150,
+  "worker_processes": 1,
+  "transport": "HTTP loopback",
+  "cases": [
+    {
+      "products": 1000,
+      "concurrency": 1,
+      "median_ms": 2.22,
+      "p95_ms": 3.26,
+      "requests_per_second": 412.51,
+      "errors": 0
+    },
+    {
+      "products": 1000,
+      "concurrency": 8,
+      "median_ms": 15.66,
+      "p95_ms": 20.98,
+      "requests_per_second": 494.74,
+      "errors": 0
+    },
+    {
+      "products": 10000,
+      "concurrency": 1,
+      "median_ms": 11.27,
+      "p95_ms": 18.83,
+      "requests_per_second": 78.99,
+      "errors": 0
+    },
+    {
+      "products": 10000,
+      "concurrency": 8,
+      "median_ms": 102.99,
+      "p95_ms": 150.68,
+      "requests_per_second": 75.66,
+      "errors": 0
+    },
+    {
+      "products": 20000,
+      "concurrency": 1,
+      "median_ms": 23.41,
+      "p95_ms": 44.06,
+      "requests_per_second": 37.23,
+      "errors": 0
+    },
+    {
+      "products": 20000,
+      "concurrency": 8,
+      "median_ms": 221.07,
+      "p95_ms": 275.3,
+      "requests_per_second": 36.63,
+      "errors": 0
+    }
+  ]
+}

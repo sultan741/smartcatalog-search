@@ -1,13 +1,7 @@
 # Roadmap
 
-## v0.1.0 review gates
+Before v0.1.0, review the release candidate with the maintainer, verify CI and confirm the published documentation and supported query scope. Keep independent deployments and sample feedback as evidence for subsequent quality work.
 
-Pass CI on Python 3.11–3.13 and Docker; review API/schema; expand adversarial parsing tests; document real UI and performance results; maintainer approves PR. Tag only after approval.
+For v0.2, gather a larger set of real queries with permission, measure false positives and coverage by category, improve language coverage, and experiment with a candidate index for larger catalogs. Add model reranking only after measuring its effect on relevance and latency.
 
-## v0.2
-
-Configurable category/synonym plugins, richer RU/EN morphology, negation and unsupported-intent diagnostics, additional dimensions and catalog adapters. Collect licensed synthetic/consented relevance fixtures and compare precision/recall against a keyword baseline.
-
-## Later
-
-Candidate index for larger catalogs; optional local embedding adapter with independent quality/latency evaluation; backend adapters for mature search servers; versioned schema and safe catalog refresh. Features depend on real user feedback rather than fabricated milestones.
+Later work may include versioned schema migration, catalog refresh without restarting, and adapters for external search backends.

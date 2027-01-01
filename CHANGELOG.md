@@ -1,9 +1,14 @@
 # Changelog
 
-## 0.1.0a1 — Unreleased
+## 0.1.0rc1 (unreleased)
 
-- Initial rule-based bilingual technical query interpreter, numeric constraints and explainable ranking.
-- Bounded CSV/JSON imports, Python API, optional REST API and responsive synthetic demo.
-- Functional regression suite, benchmark script, CI and contribution documentation.
+- Correct English fuel aliases and open numeric ranges, plus range unit validation.
+- Add user vocabulary, typed attribute mappings and vendor export conversion.
+- Support OR clauses and explicit category, feature and fuel exclusion.
+- Reject recognized unsupported syntax and malformed imports, including non-finite extension fields.
+- Add industry examples, a sourced local public-data sample, evaluation and HTTP load checks.
+- Verify release artifacts and optional API dependencies in CI.
 
-No public release or production adoption claimed.
+## 0.1.0a1
+
+Initial local bilingual technical query interpreter, REST service and synthetic demo.

@@ -1,11 +1,7 @@
-# Architecture and implementation plan
+# Architecture
 
-Pipeline: validate import → normalize query → category/feature/fuel recognition → typed numeric predicates → strict candidate filtering → lexical scoring → optional custom scorer → deterministic ordering and evidence.
+The standard-library core validates a catalog against the active configuration and builds a per-product token set and catalog vocabulary. Each query is parsed into one or more clauses. Within a clause, category, feature, fuel, quantity and text conditions are conjunctive. The engine includes a product if at least one clause is satisfied, keeps the best explanation, and selects the top results. Missing quantities and unknown excluded features do not satisfy a condition.
 
-Modules: catalog (bounded parsing), schema (attribute definitions/units), query (inspectable constraints), engine (filter/rank), api (optional REST), cli (local launch), static (dependency-free demo). No database, worker queue, remote requests or mandatory model runtime. Library usage remains independent of FastAPI.
+`config.py` defines and validates vocabulary, units and category defaults. `query.py` consumes typed quantities and recognized phrases, with bounded query length and alternative count. `engine.py` filters, scores and ranks. `catalog.py` validates canonical data. `adapt.py` maps local vendor exports. `api.py` is read-only and optional, `cli.py` starts the local server, and the HTML demo renders catalog text as text.
 
-MVP sequence: schema and parser; strict engine; synthetic fixtures and regression cases; REST and responsive demo; documentation, packaging, CI; alpha review PR. Future stages are in ROADMAP.md.
-
-Extension: pass `attributes={**ATTRIBUTES, "custom": Attribute("l", ("custom volume",))}` to SearchEngine for custom quantity phrases. Category alias expansion currently requires editing the registry in query.py. Pass an object implementing `SemanticProvider.score(query, product)` for future local reranking. It sees only candidates satisfying strict numeric constraints. No vector index or model is bundled. Adapters must return deterministic finite scores; production resource isolation is the integrator's responsibility.
-
-Tradeoffs: finite phrases instead of unrestricted NLP, canonical importer schema instead of guessing missing values, O(N) scans instead of infrastructure. Known limitations include generic token fallback for unknown phrases, category ambiguity in multi-category queries and incomplete linguistic coverage. Alpha API/schema may change before stable 1.0.
+The index lives in memory and filtering scans the catalog. Intersections and search are deterministic. Spelling fallback uses the catalog-wide vocabulary and exact tokens take precedence. An optional custom scorer receives matching candidates, so it cannot bypass predicates. There is no bundled model adapter. Future indexing and model work should be measured against the published evaluation baseline.

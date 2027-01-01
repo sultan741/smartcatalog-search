@@ -102,7 +102,7 @@ def test_range_predicates(engine):
 def test_injection_remains_data():
     rows=[{'id':'x','name':'<script>alert(1)</script>','category':'other'}]
     assert load_catalog(json.dumps(rows).encode())[0]['name']==rows[0]['name']
-    assert SearchEngine(rows).search('alert')['total']==0
+    assert SearchEngine(rows).search('alert')['hits'][0]['product']['name'] == rows[0]['name']
 
 def test_explicit_tig_label(engine):
     assert ids(engine, 'welder tig dc current 200 a') == ['w200']

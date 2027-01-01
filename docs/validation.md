@@ -33,3 +33,5 @@ Local Chromium execution was blocked by an absent executable and failed download
 No production concurrent load, external relevance evaluation, accessibility audit, security audit or real-user trial performed. Alpha coverage is finite and domain extensions need independent fixtures.
 
 Release status: tested, reviewable alpha. Maintainer approval, broader language regression cases and independent integrations remain before v0.1.0 release. Main has not been merged and no application or package release was submitted.
+
+For the release candidate, see [stage 2 audit](audit-v0.1.0.md). The measurements above are historical alpha results.

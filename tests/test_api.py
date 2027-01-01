@@ -15,3 +15,10 @@ def test_validation():
     for params in ({'q':''},{'q':'x'*501},{'q':'x','limit':101},{'q':'x','limit':0}):
         assert client.get('/search',params=params).status_code==422
     assert client.post('/catalog',json=[]).status_code==404
+
+def test_unsupported_and_no_matches_are_distinct():
+    invalid = client.get('/search', params={'q': 'generator or'})
+    assert invalid.status_code == 422
+    assert invalid.json()['detail']['code'] == 'unsupported_query'
+    empty = client.get('/search', params={'q': 'nonexistent'})
+    assert empty.status_code == 200 and empty.json()['total'] == 0

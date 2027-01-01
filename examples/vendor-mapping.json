@@ -1,0 +1,7 @@
+{
+  "id": "SKU",
+  "name": "Title",
+  "model": "SKU",
+  "category": {"column": "Department", "values": {"Computers": "laptop"}},
+  "attributes": {"memory": {"column": "RAM_GB", "unit": "gb"}}
+}

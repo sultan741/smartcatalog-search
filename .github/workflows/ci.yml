@@ -46,3 +46,21 @@ jobs:
               raise RuntimeError('Server did not start')
           PY
           python examples/check_ui.py
+  package:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install build twine pip-audit
+      - run: python -m build && twine check --strict dist/*
+      - name: Install and audit the distribution in isolation
+        run: |
+          python -m venv /tmp/catalog-wheel
+          /tmp/catalog-wheel/bin/pip install "$(readlink -f dist/*.whl)[api]"
+          /tmp/catalog-wheel/bin/pip check
+          /tmp/catalog-wheel/bin/python examples/evaluate.py
+          /tmp/catalog-wheel/bin/smartcatalog-adapt examples/vendor-export.csv examples/vendor-mapping.json --config examples/industry-config.json > /tmp/adapted.json
+          /tmp/catalog-wheel/bin/pip freeze --exclude smartcatalog-search > /tmp/runtime.txt
+          pip-audit --requirement /tmp/runtime.txt --no-deps --disable-pip

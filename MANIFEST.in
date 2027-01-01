@@ -1,0 +1,4 @@
+include README.ru.md CHANGELOG.md ROADMAP.md SECURITY.md
+recursive-include docs *.md *.json *.txt
+recursive-include examples *.py *.csv *.json
+recursive-include tests *.py

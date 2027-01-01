@@ -1,7 +1,7 @@
 """Optional UI smoke check: pip install playwright; playwright install chromium."""
 import json
 import os
-from playwright.sync_api import sync_playwright
+from playwright.sync_api import expect, sync_playwright
 
 results=[]
 with sync_playwright() as p:
@@ -18,6 +18,12 @@ with sync_playwright() as p:
         page.locator('#q').fill('Стабилизатор от 45 В')
         page.get_by_role('button',name='Search / Найти').click()
         page.wait_for_function("document.querySelector('#status').textContent === '2 results'")
+        assert page.locator('article').count()==2
+        assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
+        page.locator('#q').fill('generator or')
+        page.get_by_role('button',name='Search / Найти').click()
+        expect(page.get_by_role('status')).to_have_text('Expected one to eight nonempty OR clauses')
+        assert page.locator('article').count()==0
         assert not errors
         results.append({'viewport':[width,height],'generator_hits':1,'stabilizer_hits':2,'horizontal_overflow':False,'js_errors':errors})
         page.close()

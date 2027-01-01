@@ -1,10 +1,8 @@
 # v0.1.0 release plan
 
-1. Review the alpha PR, validation report and known limitations.
-2. Require green CI including Python matrix and Docker build. Enable private security reporting.
-3. Try two independent, noncommercial synthetic integrations; collect failures and fix regressions.
-4. Review package contents and license; choose whether PyPI publication is desired (not performed).
-5. Obtain owner approval before merging into main. Set version/changelog to 0.1.0 only after release gates pass.
-6. Tag v0.1.0 and publish accurate release notes after separate release authorization.
+1. Review PR #1 and the audit. Verify Python matrix, browser, Docker, wheel, sdist and dependency checks.
+2. After owner approval, set the version to 0.1.0 and move the reviewed changelog entries into the dated release. Rebuild and recheck from the release commit.
+3. Merge only with owner approval. Publish the release tag and PyPI artifacts only when authorized. Check project-name reservation and ownership with PyPI at that point. A 404 only establishes that there is currently no public listing.
+4. Share a reproducible demo and invite third-party integrations. Record genuine issues or usage with permission.
 
-Real-user outreach: publish a short reproducible demo and explain constraints in Python/e-commerce communities; invite developers to test their own catalogs locally; offer small importer contributions; report actual issues and integration outcomes with permission. Avoid claiming general semantic understanding or established adoption. Do not submit the OpenAI application without explicit owner authorization.
+Local package verification uses `python -m build` and `twine check --strict dist/*`. The default image contains a synthetic catalog. See [integration](integration.md) for running a public demo on existing hosting.
