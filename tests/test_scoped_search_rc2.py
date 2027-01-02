@@ -156,3 +156,16 @@ def test_confirmed_purpose_guidance_is_stable_across_empty_page():
     page = engine.search("generator for backup", offset=1)
     assert ids(page) == []
     assert page["query"]["guidance"] == [{"purpose": "backup", "status": "confirmed"}]
+
+
+def test_category_candidates_preserve_overlaps_and_disjunctions():
+    engine = SearchEngine([
+        row("a", "generator"),
+        row("b", "stabilizer", categories=["generator"]),
+        row("c", "stabilizer"),
+        row("d", "compressor"),
+    ])
+    first = engine.search("генератор", limit=1)
+    assert ids(first) == ["a"] and first["next_offset"] == 1
+    assert ids(engine.search("генератор", limit=1, offset=first["next_offset"])) == ["b"]
+    assert ids(engine.search("генератор или стабилизатор")) == ["a", "b", "c"]

@@ -74,11 +74,14 @@ class SearchEngine:
         self._tokens = {}
         self._identifiers = defaultdict(dict)
         self._categories = {}
+        self._by_category = defaultdict(list)
         self._brands = {}
         for product in self.products:
             pid = product['id']
             categories = {product['category'], *product.get('categories', [])}
             self._categories[pid] = categories
+            for category in categories:
+                self._by_category[category].append(product)
             brand = normalize(product.get('brand', ''))
             self._brands[pid] = self.config.brand_lookup.get(brand, brand)
             words = ' '.join([*(product.get(key, '') for key in
@@ -244,7 +247,10 @@ class SearchEngine:
         hits = []
         purposes = {purpose for query in queries for purpose in query.purposes}
         confirmed_purposes = set()
-        for product in self.products:
+        category = queries[0].category
+        candidates = (self._by_category.get(category, ()) if category and
+                      all(query.category == category for query in queries) else self.products)
+        for product in candidates:
             best = None
             for index, (query, terms) in enumerate(clauses):
                 match = self._match(product, query, terms)
