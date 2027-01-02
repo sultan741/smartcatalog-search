@@ -25,6 +25,39 @@ def _numeric_match(actual, op, expected):
         return actual < expected and not equal
     return actual > expected and not equal
 
+def _welding_evidence(product, config, mode, conditions):
+    """Use one complete, confirmed interval for every current predicate."""
+    attrs = product.get('attributes', {})
+    candidates = dict(product.get('welding_current', {}))
+    for kind, field in (('generic', 'current'), ('tig_dc', 'tig_dc_current')):
+        if kind in candidates:
+            continue
+        bounds = config.attribute_ranges.get(field, ())
+        if bounds and any(bound in attrs for bound in bounds):
+            if all(bound in attrs for bound in bounds):
+                candidates[kind] = [attrs[bound] for bound in bounds]
+        elif field in attrs:
+            candidates[kind] = [attrs[field], attrs[field]]
+    for kind, (low, high) in candidates.items():
+        if mode and mode != kind:
+            continue
+        reasons = []
+        for condition in conditions:
+            field, op, value = condition.attribute, condition.op, condition.value
+            if op in ('eq', 'covers') and field in ('current', 'tig_dc_current'):
+                upper = condition.upper if condition.upper is not None else value
+                if not (_numeric_match(low, 'le', value) and _numeric_match(high, 'ge', upper)):
+                    break
+                reasons.append(f'welding current ({kind}): [{low}, {high}] A covers [{value}, {upper}] A')
+            else:
+                actual = low if field == 'tig_dc_min' else high
+                if not _numeric_match(actual, op, value):
+                    break
+                reasons.append(f'welding current ({kind}): {actual} A {op} {value} A')
+        else:
+            return reasons
+    return None
+
 class SemanticProvider(Protocol):
     """Optional local scorer; strict constraints apply before reranking."""
     def score(self, query: str, product: dict) -> float: ...
@@ -80,14 +113,19 @@ class SearchEngine:
             return None
         if query.brands and any(brand != self._brands[pid] for brand in query.brands):
             return None
+        modes = product.get('welding_current', {})
         for group in ('features', 'fuels'):
-            if not all(value in product.get(group, ()) for value in getattr(query, group)):
+            if not all(value in product.get(group, ()) or (group == 'features' and value in modes)
+                       for value in getattr(query, group)):
                 return None
+        if (query.welding_mode and query.welding_mode not in modes and
+                query.welding_mode not in product.get('features', ())):
+            return None
         for group, value in query.excluded:
             if group == 'categories':
                 if value in categories:
                     return None
-            elif group not in product or value in product[group]:
+            elif (group == 'features' and value in modes) or group not in product or value in product[group]:
                 # Omitted fields describe unknown data. Explicit [] means known absence.
                 return None
         low = self.config.low_voltage_attribute
@@ -107,7 +145,17 @@ class SearchEngine:
                 reasons.append(f'purpose: {purpose} (declared)')
             else:
                 return None
-        for condition in query.constraints:
+        constraints = query.constraints
+        if constraints and (query.welding_mode or 'welder' in categories):
+            current_fields = ('current', 'tig_dc_current', 'tig_dc_min', 'tig_dc_max')
+            current = [condition for condition in constraints if condition.attribute in current_fields]
+            if current:
+                evidence = _welding_evidence(product, self.config, query.welding_mode, current)
+                if evidence is None:
+                    return None
+                reasons.extend(evidence)
+                constraints = [condition for condition in constraints if condition.attribute not in current_fields]
+        for condition in constraints:
             expected = condition.value
             field = condition.attribute
             if field == 'price':
@@ -176,6 +224,14 @@ class SearchEngine:
             self._page(result, offset, limit)
             return result
         normalized, replacements = repair_layout(normalized, self._layout_words)
+        for phrase, clarification in self.config.clarifications.items():
+            if normalized == phrase or normalized.startswith(phrase + ' '):
+                guidance = {'status': 'clarification_required', **clarification}
+                result = {'query': asdict(Query(terms=WORD.findall(normalized), stock_status=stock_status)),
+                          'total': 0, 'hits': [], 'method': 'rules+lexical'}
+                result['query']['guidance'] = [guidance]
+                self._page(result, offset, limit)
+                return result
         queries = parse_clauses(normalized, self.config)
         for query in queries:
             query.warnings.extend(f'Keyboard layout: {word}' for word in replacements)
@@ -186,10 +242,14 @@ class SearchEngine:
         clauses = [(query, self._text_terms(query.terms)) for query in queries]
         order_by_voltage = all(query.low_voltage for query in queries)
         hits = []
+        purposes = {purpose for query in queries for purpose in query.purposes}
+        confirmed_purposes = set()
         for product in self.products:
             best = None
             for index, (query, terms) in enumerate(clauses):
                 match = self._match(product, query, terms)
+                if match is not None and query.purposes:
+                    confirmed_purposes.update(query.purposes)
                 if match is not None and (best is None or match[0] > best[0]):
                     best = (*match, index)
             if best is None:
@@ -213,6 +273,16 @@ class SearchEngine:
         }
         if not hits and any(query.purposes for query in queries):
             result['query']['warnings'].append('No products with sufficient evidence for the requested purpose.')
+        if purposes:
+            result['query']['guidance'] = [
+                {'purpose': purpose, 'status': 'confirmed'} if purpose in confirmed_purposes else {
+                    'purpose': purpose, 'status': 'insufficient_evidence',
+                    'required': list(self.config.purpose_guidance.get(purpose, ())),
+                    'suggested_categories': sorted({query.category for query in queries
+                                                    if purpose in query.purposes and query.category}),
+                }
+                for purpose in sorted(purposes)
+            ]
         if len(clauses) > 1:
             result['query']['alternatives'] = [asdict(query) for query in queries]
         self._page(result, offset, limit)

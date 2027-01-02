@@ -33,3 +33,9 @@ exact identifier index. Shared exact values return all matching products
 in stable order. Supply availability as an API filter for exact identifier
 search. The optional filters and result keys do not alter existing callers'
 parameter names or result structure.
+
+## Optional query diagnostics
+
+The response envelope and pagination fields are unchanged. `query.approximations` describes each opt-in approximate comparison with its target, effective inclusive bounds and normalized unit. `query.welding_mode` is the recognized explicit mode, if any. Technical hit reasons identify the interval and mode used for a current condition.
+
+`query.guidance`, when present, contains structured clarification or purpose records. A clarification has a message and a possible category. A purpose may be confirmed by matching products or marked `insufficient_evidence` with the required inputs. The result set and its pagination always count exact hits. Treat suggestions as guidance outside the list.

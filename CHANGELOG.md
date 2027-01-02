@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.1.1rc2
+
+- Match all welding-current predicates in a clause against one documented mode and explain the evidence in each hit.
+- Support opt-in absolute and relative tolerances with query diagnostics for applied bounds.
+- Add structured clarification and purpose guidance while preserving exact-hit pagination.
+- Support documented welding intervals in JSON, CSV and mapped catalog imports.
+
 ## 0.1.1rc1 (unreleased)
 
 - Prioritize exact identifiers, add known-word keyboard repair and configurable brand aliases.

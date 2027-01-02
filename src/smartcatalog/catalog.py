@@ -65,6 +65,16 @@ def validate(rows, *, config=DEFAULT_CONFIG):
         for lower, upper in config.attribute_ranges.values():
             if lower in attrs and upper in attrs and attrs[lower] > attrs[upper]:
                 raise ValueError(f'Reversed working bounds: {lower}/{upper}')
+        if 'welding_current' in product:
+            modes = product['welding_current']
+            if not isinstance(modes, dict) or len(modes) > 24:
+                raise ValueError('Invalid welding_current')
+            for mode, interval in modes.items():
+                if (mode not in config.welding_modes and mode != 'tig_dc'
+                        or not isinstance(interval, list) or len(interval) != 2
+                        or not all(_finite(value) for value in interval)
+                        or interval[0] > interval[1]):
+                    raise ValueError(f'Invalid welding current bounds: {mode}')
         if 'stock_status' in product and (not isinstance(product['stock_status'], str)
                 or product['stock_status'] not in STOCK_STATUSES):
             raise ValueError('Invalid stock_status')
@@ -107,7 +117,7 @@ def _csv(text):
             raise ValueError('Too many CSV rows')
         if None in row or None in row.values():
             raise ValueError('CSV column count does not match header')
-        for key in ('attributes', 'features', 'fuels', 'categories', 'purposes'):
+        for key in ('attributes', 'features', 'fuels', 'categories', 'purposes', 'welding_current'):
             if row.get(key):
                 row[key] = decode_json(row[key])
             else:

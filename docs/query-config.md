@@ -53,3 +53,42 @@ The grammar is deliberately finite. Use explicit field labels when a unit has mu
   override declarations. Missing required data never satisfies a rule. The
   legacy generic `for home` filler can return exploratory matches with a
   suitability warning. No such result confirms sizing or safety.
+
+## Welding current by mode
+
+Catalog items can carry `"welding_current": {"mma": [20, 200], "tig_dc": [10, 160]}`.
+Each pair is one confirmed inclusive operating interval in amperes. An equal pair records one confirmed point. Use `welding_modes` to add normalized mode IDs and query aliases, for example `{"micro_arc": ["micro arc"]}`. The bundled aliases cover MMA, MIG/MAG, TIG AC, FCAW and submerged-arc welding. TIG DC retains its existing public name and feature compatibility.
+
+An unqualified welder-current query can use any single confirmed mode. An explicitly qualified query uses that mode. Required points and intervals must fit that mode's range. Ordered comparisons such as `at least 180 A` compare the documented maximum. All current predicates in one clause use the same interval. The result explains which mode and numbers matched. When only older current attributes exist, complete legacy ranges and documented scalar points remain usable. A partial interval does not establish a working range.
+
+## Opt-in approximate quantities
+
+```json
+{
+  "approximation": {
+    "rated_power": ["relative", 0.1],
+    "max_power": ["absolute", 0.5]
+  }
+}
+```
+
+The example treats `about 5 kW` on generator rated power as 4.5–5.5 kW inclusive. It lets `maximum power approximately 6 kW` search from 5.5 to 6.5 kW. An absolute margin uses the attribute's canonical unit after query unit conversion. The example tolerance is a catalog policy. Configure only attributes for which proximity is acceptable. The parser rejects approximation for voltage, current, counts and configured operating-range bounds. Strict comparisons and operating-range coverage retain their existing semantics. RU markers include «около», «примерно» and «приблизительно». The applied bounds are included in `query.approximations`.
+
+## Clarifications and purpose guidance
+
+Use `clarifications` to associate an ambiguous query phrase with a message and a configured category suggestion. A matching phrase at the start of the query produces empty exact hits with `query.guidance[].status = "clarification_required"`. The category suggestion is metadata.
+
+```json
+{
+  "clarifications": {
+    "current stabilizer": {
+      "message": "Do you need current or voltage regulation?",
+      "suggested_category": "stabilizer"
+    }
+  },
+  "purposes": {"spraying": ["for spraying"]},
+  "purpose_guidance": {"spraying": ["air demand", "working pressure"]}
+}
+```
+
+A configured purpose still needs product evidence or matching `purpose_requirements`. Each recognized purpose in the result carries either `confirmed` or `insufficient_evidence`. The latter may include the inputs to ask for and suggested categories. These suggestions do not add products to the exact hit list. An input hint describes how to qualify the request. It does not assert which particular attribute every catalog item is missing.

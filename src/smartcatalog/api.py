@@ -7,7 +7,7 @@ from .config import DEFAULT_CONFIG
 from .query import UnsupportedQuery
 
 def create_app(products, *, config=DEFAULT_CONFIG):
-    app = FastAPI(title='SmartCatalog Search', version='0.1.1rc1')
+    app = FastAPI(title='SmartCatalog Search', version='0.1.1rc2')
     engine = SearchEngine(products, config=config)
     @app.get('/health')
     def health(): return {'status': 'ok', 'products': len(engine.products)}

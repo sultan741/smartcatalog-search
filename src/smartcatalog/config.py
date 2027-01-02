@@ -24,6 +24,14 @@ FUELS = {
     'gas': ('газ', 'газе', 'газа', 'газовый', 'lpg'),
     'diesel': ('дизель', 'дизеле', 'дизельный'),
 }
+WELDING_MODES = {
+    'mma': ('mma', 'ручная дуговая', 'stick welding'),
+    'mig_mag': ('mig', 'mag', 'mig/mag', 'mig mag'),
+    'tig_ac': ('tig ac',),
+    'tig_unspecified': (),
+    'fcaw': ('fcaw', 'flux cored', 'flux-cored'),
+    'saw': ('submerged arc',),
+}
 DEFAULT_FIELDS = {
     '*': {'kw': 'consumed_power', 'kva': 'apparent_power', 'v': 'output_voltage',
           'l': 'tank_volume', 'a': 'current', 'db': 'noise', 'count': 'battery_count'},
@@ -61,6 +69,10 @@ class SearchConfig:
     purposes: Mapping = field(default_factory=dict)
     brand_aliases: Mapping = field(default_factory=dict)
     purpose_requirements: Mapping = field(default_factory=dict)
+    purpose_guidance: Mapping = field(default_factory=dict)
+    clarifications: Mapping = field(default_factory=dict)
+    approximation: Mapping = field(default_factory=dict)
+    welding_modes: Mapping = field(default_factory=lambda: WELDING_MODES)
     attribute_ranges: Mapping = field(default_factory=lambda: {
         'tig_dc_current': ('tig_dc_min', 'tig_dc_max')
     })
@@ -76,9 +88,9 @@ class SearchConfig:
 
     def __post_init__(self):
         vocabulary = {}
-        for group in ('categories', 'features', 'fuels', 'synonyms', 'purposes'):
+        for group in ('categories', 'features', 'fuels', 'synonyms', 'purposes', 'welding_modes'):
             mapping = getattr(self, group)
-            for name, key in aliases(mapping).items():
+            for name, key in aliases(mapping, ids=group != 'welding_modes').items():
                 if name in vocabulary:
                     raise ValueError(f'Ambiguous vocabulary alias: {name}')
                 vocabulary[name] = (group, key)
@@ -134,6 +146,35 @@ class SearchConfig:
                     raise ValueError(f'Invalid purpose condition: {purpose}')
             requirements[purpose] = tuple(map(tuple, rules))
         object.__setattr__(self, 'purpose_requirements', MappingProxyType(requirements))
+        approximations = {}
+        protected = {bound for pair in ranges.values() for bound in pair} | ranges.keys()
+        for key, rule in self.approximation.items():
+            if (key not in attrs or key in protected or attrs[key].unit in ('a', 'v', 'count')
+                    or not isinstance(rule, (list, tuple)) or len(rule) != 2
+                    or rule[0] not in ('absolute', 'relative')
+                    or type(rule[1]) not in (int, float)
+                    or not 0 < rule[1] <= (1 if rule[0] == 'relative' else 1e100)):
+                raise ValueError(f'Invalid approximation rule: {key}')
+            approximations[key] = tuple(rule)
+        object.__setattr__(self, 'approximation', MappingProxyType(approximations))
+        hints = {}
+        for key, fields in self.purpose_guidance.items():
+            if (key not in self.purposes or not isinstance(fields, (tuple, list)) or not 1 <= len(fields) <= 20
+                    or any(not isinstance(item, str) or not 1 <= len(item.strip()) <= 200 for item in fields)):
+                raise ValueError(f'Invalid purpose guidance: {key}')
+            hints[key] = tuple(fields)
+        object.__setattr__(self, 'purpose_guidance', MappingProxyType(hints))
+        clarifications = {}
+        for phrase, values in self.clarifications.items():
+            if (not isinstance(phrase, str) or not 1 <= len(normalize(phrase)) <= 500
+                    or normalize(phrase) in clarifications or not isinstance(values, dict)
+                    or set(values) != {'message', 'suggested_category'}
+                    or not isinstance(values['message'], str) or not 1 <= len(values['message'].strip()) <= 500
+                    or not isinstance(values['suggested_category'], str)
+                    or values['suggested_category'] not in self.categories):
+                raise ValueError('Invalid query clarification')
+            clarifications[normalize(phrase)] = MappingProxyType(dict(values))
+        object.__setattr__(self, 'clarifications', MappingProxyType(clarifications))
         units = {}
         if len(self.units) > 250:
             raise ValueError('Too many units')
@@ -167,13 +208,14 @@ class SearchConfig:
     def from_dict(cls, data):
         """Overlay JSON configuration on included defaults."""
         allowed = {'categories', 'features', 'fuels', 'synonyms', 'attributes', 'units', 'defaults',
-                   'brand_aliases', 'purposes', 'attribute_ranges', 'purpose_requirements', 'default_currency'}
+                   'brand_aliases', 'purposes', 'attribute_ranges', 'purpose_requirements', 'default_currency',
+                   'welding_modes', 'approximation', 'purpose_guidance', 'clarifications'}
         if not isinstance(data, dict) or set(data) - allowed:
             raise ValueError('Unknown configuration keys')
         if any(not isinstance(value, dict) for key, value in data.items() if key != 'default_currency'):
             raise ValueError('Configuration sections must be objects')
         kwargs = dict(data)
-        for section in ('categories', 'features', 'fuels', 'synonyms', 'purposes'):
+        for section in ('categories', 'features', 'fuels', 'synonyms', 'purposes', 'welding_modes'):
             if any(not isinstance(value, list) for value in kwargs.get(section, {}).values()):
                 raise ValueError(f'{section} values must be arrays of aliases')
         for value in kwargs.get('units', {}).values():
@@ -186,7 +228,7 @@ class SearchConfig:
                     or not isinstance(value['aliases'], list)):
                 raise ValueError('Attributes require a unit and aliases array')
         for section, base in [('categories', CATEGORIES), ('features', FEATURES),
-                              ('fuels', FUELS), ('units', UNITS)]:
+                              ('fuels', FUELS), ('units', UNITS), ('welding_modes', WELDING_MODES)]:
             if section in kwargs:
                 kwargs[section] = {**base, **{k: (*base[k], *v) if section != 'units'
                     and k in base and isinstance(v, (list, tuple)) else v
