@@ -45,3 +45,8 @@ python examples/load_test.py
 ```
 
 Use synthetic or explicitly approved samples in contributions. See [CONTRIBUTING](CONTRIBUTING.md) and [SECURITY](SECURITY.md).
+
+The 0.1.1 candidate adds exact identifiers, keyboard-layout correction,
+configurable brand aliases, stock filtering, stable pagination and documented
+working-range coverage. See [query grammar](docs/query-config.md#011-candidate-grammar)
+and [private staging replay](docs/integration.md#candidate-replay-on-a-private-staging-host).

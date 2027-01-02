@@ -35,3 +35,17 @@ docker run --rm --name smartcatalog-demo --memory=256m --cpus=1 \
 ```
 
 Proxy incoming HTTPS to `http://127.0.0.1:8000`. Set request rate, connection and timeout limits at the proxy, and disable query logging if shoppers might enter personal information. Serve only synthetic or explicitly approved fields, since the read-only response includes supplied metadata. Users can run the demo locally with the same commands and no proxy. No public deployment is required to exercise the demo.
+
+## Candidate replay on a private staging host
+
+Create a separate environment for each engine version and load the same
+read-only, fingerprinted source snapshot. Run the existing baseline and replay
+the new candidate without modifying the production route. Preserve the frozen
+expectations. Record ambiguous intent and missing technical facts separately,
+and approve any revised fixtures before comparing again.
+
+For pages, follow `next_offset` until null. Keep the snapshot unchanged and
+report unstable ordering or changed totals as a measurement failure. Capture
+full-set precision/recall, exact identifier top-1 and nDCG@5 separately. Time the
+same page size over the same transport for both implementations. Report cold
+load, warm serial and concurrent measurements separately and collect process RSS.

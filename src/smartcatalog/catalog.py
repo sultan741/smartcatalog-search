@@ -9,6 +9,7 @@ from .config import DEFAULT_CONFIG
 
 MAX_BYTES = 5_000_000
 MAX_PRODUCTS = 50_000
+STOCK_STATUSES = frozenset({'in_stock', 'out_of_stock', 'preorder', 'unknown'})
 
 def _finite(value):
     return type(value) in (float, int) and 0 <= value <= 1e100 and math.isfinite(value)
@@ -48,7 +49,7 @@ def validate(rows, *, config=DEFAULT_CONFIG):
         if product['id'] in ids:
             raise ValueError('Duplicate product id')
         ids.add(product['id'])
-        for key in ('brand', 'model', 'description'):
+        for key in ('brand', 'model', 'description', 'uid', 'sku', 'article'):
             if key in product and (not isinstance(product[key], str) or len(product[key]) > 10000):
                 raise ValueError(f'Invalid {key}')
         attrs = product.get('attributes', {})
@@ -61,12 +62,28 @@ def validate(rows, *, config=DEFAULT_CONFIG):
         if {'input_min', 'input_max'} <= config.attributes.keys() and {'input_min', 'input_max'} <= attrs.keys():
             if attrs['input_min'] > attrs['input_max']:
                 raise ValueError('Reversed working input voltage bounds')
+        for lower, upper in config.attribute_ranges.values():
+            if lower in attrs and upper in attrs and attrs[lower] > attrs[upper]:
+                raise ValueError(f'Reversed working bounds: {lower}/{upper}')
+        if 'welding_current' in product:
+            modes = product['welding_current']
+            if not isinstance(modes, dict) or len(modes) > 24:
+                raise ValueError('Invalid welding_current')
+            for mode, interval in modes.items():
+                if (mode not in config.welding_modes and mode != 'tig_dc'
+                        or not isinstance(interval, list) or len(interval) != 2
+                        or not all(_finite(value) for value in interval)
+                        or interval[0] > interval[1]):
+                    raise ValueError(f'Invalid welding current bounds: {mode}')
+        if 'stock_status' in product and (not isinstance(product['stock_status'], str)
+                or product['stock_status'] not in STOCK_STATUSES):
+            raise ValueError('Invalid stock_status')
         currency = product.get('currency')
         if 'currency' in product and (not isinstance(currency, str) or not re.fullmatch('[A-Z]{3}', currency)):
             raise ValueError('Invalid currency')
         if 'price' in product and (not _finite(product['price']) or not currency):
             raise ValueError('Price requires a finite nonnegative value and currency')
-        for key in ('features', 'fuels'):
+        for key in ('features', 'fuels', 'categories', 'purposes'):
             if key not in product:
                 continue
             values = product[key]
@@ -100,7 +117,7 @@ def _csv(text):
             raise ValueError('Too many CSV rows')
         if None in row or None in row.values():
             raise ValueError('CSV column count does not match header')
-        for key in ('attributes', 'features', 'fuels'):
+        for key in ('attributes', 'features', 'fuels', 'categories', 'purposes', 'welding_current'):
             if row.get(key):
                 row[key] = decode_json(row[key])
             else:
@@ -109,8 +126,9 @@ def _csv(text):
             row['price'] = float(row['price'])
         else:
             row.pop('price', None)
-        if not row.get('currency'):
-            row.pop('currency', None)
+        for key in ('currency', 'stock_status'):
+            if not row.get(key):
+                row.pop(key, None)
         rows.append(row)
     return rows
 
