@@ -167,7 +167,7 @@ class SearchConfig:
         clarifications = {}
         for phrase, values in self.clarifications.items():
             if (not isinstance(phrase, str) or not 1 <= len(normalize(phrase)) <= 500
-                    or normalize(phrase) in clarifications or not isinstance(values, dict)
+                    or normalize(phrase) in clarifications or not isinstance(values, Mapping)
                     or set(values) != {'message', 'suggested_category'}
                     or not isinstance(values['message'], str) or not 1 <= len(values['message'].strip()) <= 500
                     or not isinstance(values['suggested_category'], str)

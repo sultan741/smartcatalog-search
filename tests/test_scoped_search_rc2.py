@@ -1,3 +1,4 @@
+from dataclasses import replace
 import json
 
 import pytest
@@ -126,6 +127,7 @@ def test_clarification_and_purpose_guidance_are_additive_api_data():
         "purpose_requirements": {"spray": [["tank_volume", "ge", 55]]},
         "purpose_guidance": {"spray": ["air demand and pressure"]},
     })
+    config = replace(config, default_currency="RUB")
     client = TestClient(create_app([
         row("voltage", "stabilizer", uid="A900", description="current stabilizer"),
         row("compressor", "compressor", purposes=["spray"]),
